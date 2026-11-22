@@ -2322,3 +2322,28 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 ### 验证
 
 `SecRandom`、`SecRandom.Desktop` 编译通过（`x:Static` 绑定常量在 XAML 编译期校验）。真机回归点：全新安装的法律页只剩验证提示、本分支隐私政策、时间戳说明与 GPLv3；跨境的下一步只剩抽取证明上传选择且「开启」不可点；隐私设置页看不到跨境卡片；把任一常量改回 `true` 后对应文本与确认框立即恢复。
+
+---
+
+## 82. 发布清单重新纳入 CI，并换上本分支自己的更新签名密钥
+
+**背景**：§80 启用了更新通道（客户端会去读每个 Release 的 `VeriRandom-update-manifest.json`），但 `.github/workflows/build_publish.yml` 里生成清单的那一步仍带着 `if: ${{ false }}`（关闭更新时期留下的），发布出来的 Release 不会有清单，所有客户端的「检查更新」都会以「发布清单缺失」失败。另一个更隐蔽的问题：仓库内嵌的 `SecRandom/Assets/Updates/release-public-key.txt` 与上游**逐字节相同**，本分支没有对应的私钥，无法签出任何客户端愿意接受的清单。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `.github/workflows/build_publish.yml` | 删掉 `Generate signed update manifest` 上的 `if: ${{ false }}`：该步骤现在是必跑项。它本来就要求 `UPDATE_MANIFEST_PRIVATE_KEY_PEM_BASE64` 存在，并会用 openssl 从私钥导出公钥、与内嵌公钥逐字比对，因此缺 secret 或密钥不配对时会直接抛错、不会发出一个没有清单的 Release |
+| `SecRandom/Assets/Updates/release-public-key.txt` | 上游公钥 `aSGvutqx…NBI=` → 本分支自己的公钥 `oMQZKliD0…r4Q=`（原始密钥的 SHA-256 指纹 `09178bb5…b0f1`） |
+| GitHub Actions Secrets | 需要 `UPDATE_MANIFEST_PRIVATE_KEY_PEM_BASE64`（Base64 编码的 Ed25519 PEM 私钥），由 `scripts/ReleaseManifest/New-UpdateSigningKey.ps1` 或等价的 `openssl genpkey -algorithm ED25519` 生成；私钥只放 Secrets，绝不入库 |
+
+### 约束
+
+- **清单与密钥必须成对轮换**：改内嵌公钥就必须同步更新 secret，反之亦然，否则发布会停在那一步。密钥只影响**改完之后编译**的客户端（客户端信任的是自己内嵌的公钥），本次之前没有任何发布版本会检查更新，因此这次换钥没有兼容负担。
+- **发布路径不变**：`validate_release` 先校验 `metadata.yaml` 的频道标签与 `release_tag` 完全相等；`publish` 只在手动触发、`publish_release` 为真、三个构建 job 都成功时运行；`release-action` 的产物列表已经包含清单与签名两个文件，并把 Release 先建成草稿。
+- **不要再把它关掉**：临时关闭更新时正确做法是把 `GlobalConstants.UpdatesEnabled` 置回 `false`（客户端不再读清单），而不是让发布流程产出缺清单的 Release。
+- 更新签名密钥与插件市场密钥是两套独立密钥，互不影响；`release-public-key.txt` 与 `plugin-market-public-key.txt` 都从 `OverlayAssetLoader` 的物理覆盖中排除，只能随构建内嵌。
+
+### 验证
+
+本地用生成的私钥复算公钥，与仓库内嵌值逐字一致。真机/CI 验证需要一次发布：确认 Release 里出现清单与签名、客户端能通过元数据→清单→产物三段校验，并确认缺少 secret 时 job 会在签名步骤失败而不是产出草稿。

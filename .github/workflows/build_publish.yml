@@ -1019,8 +1019,11 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw "NuGet push failed for $nupkg with exit code $LASTEXITCODE." }
           }
 
+      # The update channel reads this manifest on every release: a release published without it makes
+      # every client's "check for updates" fail with "release manifest missing", so this step is
+      # mandatory (it throws when the signing secret is absent or does not match the embedded key)
+      # instead of being skippable.
       - name: Generate signed update manifest
-        if: ${{ false }}
         shell: pwsh
         env:
           RELEASE_TAG: ${{ github.event.inputs.release_tag }}
