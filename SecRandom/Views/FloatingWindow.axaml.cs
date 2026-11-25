@@ -207,7 +207,13 @@ public partial class FloatingWindow : Window
     /// <remarks>
     ///     只调整位置、不触发保存：拖动过程中的实时跟随不应该反复写配置，保存仍由拖动结束统一完成。
     /// </remarks>
-    public void ApplyUnifiedAnchor(int anchorCenterY)
+    /// <param name="anchorCenterY">本侧应当共用的纵向锚点（屏幕坐标）。</param>
+    /// <param name="referenceHeight">
+    ///     计算落点时使用的参考高度。两侧内容由同一套模板生成，但 DPI 取整可能让两扇窗差 1–2 像素；
+    ///     若各自用自己的高度由同一中心点反推 Y，顶部就会差几个像素（用户看到的"左右高度不一致"）。
+    ///     由发布锚点的一侧把自己的高度传过来，两侧就用同一个高度算 Y，顶部严格对齐。
+    /// </param>
+    public void ApplyUnifiedAnchor(int anchorCenterY, int? referenceHeight = null)
     {
         if (_isClosed)
             return;
@@ -227,16 +233,17 @@ public partial class FloatingWindow : Window
         if (workingArea is not { } area)
             return;
 
+        var layoutHeight = Math.Max(1, referenceHeight ?? height);
         _dockWorkingArea = area;
         _dockAnchorCenterY = Math.Clamp(
             anchorCenterY,
-            area.Y + height / 2,
-            Math.Max(area.Y + height / 2, area.Bottom - height / 2));
+            area.Y + layoutHeight / 2,
+            Math.Max(area.Y + layoutHeight / 2, area.Bottom - layoutHeight / 2));
 
         if (_isDocked)
             RepositionDockedWindow();
         else if (_edgePinned && !_isDockTransitioning)
-            PositionExpandedWindowAtDockAnchor(useCurrentSize: true);
+            PositionExpandedWindowAtDockAnchor(useCurrentSize: true, heightOverride: layoutHeight);
     }
 
     /// <summary>把本窗的纵向锚点同步给另一侧的悬浮窗（只在"两侧高度统一"开启时）。</summary>
@@ -1408,14 +1415,14 @@ public partial class FloatingWindow : Window
         return new RelativePoint(_isDockedOnLeft ? 0 : 1, 0.5, RelativeUnit.Relative);
     }
 
-    private void PositionExpandedWindowAtDockAnchor(bool useCurrentSize = false)
+    private void PositionExpandedWindowAtDockAnchor(bool useCurrentSize = false, int? heightOverride = null)
     {
         var width = useCurrentSize
             ? Math.Max(1, (int)Math.Ceiling(Bounds.Width * RenderScaling))
             : _expandedWindowWidth;
-        var height = useCurrentSize
+        var height = heightOverride ?? (useCurrentSize
             ? Math.Max(1, (int)Math.Ceiling(Bounds.Height * RenderScaling))
-            : _expandedWindowHeight;
+            : _expandedWindowHeight);
         if (width <= 1 || height <= 1)
             return;
 

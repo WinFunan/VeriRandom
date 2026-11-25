@@ -723,8 +723,12 @@ public partial class App : Application
 
             // 两侧高度统一时，副窗的纵向锚点跟着主窗走；先在它打开之前把锚点对齐，
             // 副窗自己的启动定位就会落在与主窗相同的高度上。
+            // 只在主窗已完成布局时把它的锚点写进副窗。主窗此时还没恢复位置的话，AnchorCenterY 只是
+            // 构造期的默认值，写进去会把上一次记住的锚点冲掉，下次启动两侧就都跑到屏幕顶部。
             if (IAppHost.GetService<MainConfigHandler>().Data.EffectiveFloatingWindowSettings.SyncBothSidesAnchor
-                && !IsSimpleModeEnabled())
+                && !IsSimpleModeEnabled()
+                && primary.IsLoaded
+                && primary.Bounds.Height > 1)
             {
                 IAppHost.GetService<MainConfigHandler>().Data.FloatingWindowSettings.SecondaryAnchorCenterY =
                     primary.AnchorCenterY;
@@ -749,12 +753,13 @@ public partial class App : Application
     /// </summary>
     public static void SyncFloatingWindowAnchor(FloatingWindow source, int anchorCenterY)
     {
+        var referenceHeight = Math.Max(1, (int)Math.Ceiling(source.Bounds.Height * source.RenderScaling));
         foreach (var window in FloatingWindows())
         {
             if (ReferenceEquals(window, source))
                 continue;
 
-            window.ApplyUnifiedAnchor(anchorCenterY);
+            window.ApplyUnifiedAnchor(anchorCenterY, referenceHeight);
         }
     }
 
@@ -774,10 +779,13 @@ public partial class App : Application
         if (!primary.IsLoaded || primary.Bounds.Height <= 1)
             return;
 
+        // 用主窗的高度作为两扇窗共同的参考高度：DPI 取整可能让两窗差 1–2 像素，
+        // 各自按自己的高度反推 Y 会让顶部差几个像素。统一参考高度后顶部严格对齐。
+        var referenceHeight = Math.Max(1, (int)Math.Ceiling(primary.Bounds.Height * primary.RenderScaling));
         foreach (var window in FloatingWindows())
         {
             if (!ReferenceEquals(window, primary))
-                window.ApplyUnifiedAnchor(primary.AnchorCenterY);
+                window.ApplyUnifiedAnchor(primary.AnchorCenterY, referenceHeight);
         }
     }
 
