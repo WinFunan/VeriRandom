@@ -2347,3 +2347,23 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 ### 验证
 
 本地用生成的私钥复算公钥，与仓库内嵌值逐字一致。真机/CI 验证需要一次发布：确认 Release 里出现清单与签名、客户端能通过元数据→清单→产物三段校验，并确认缺少 secret 时 job 会在签名步骤失败而不是产出草稿。
+
+---
+
+## 83. 两侧浮窗顶部严格对齐；启动时不再覆盖已保存的纵向锚点
+
+**症状**：启用「左右两侧同时显示」并开启「两侧高度统一」时，两扇浮窗的顶部总差几个像素，看起来一高一低。
+
+**原因**：对齐只同步了**中心点**，两扇窗再各自用自己的 `Bounds.Height` 反推 `Position.Y`。两窗内容相同，但 DPI 取整、`SizeToContent` 的亚像素测量会让最终高度差 1–2 像素，除以 2 再取整后，顶部就差了 3–4 个像素。中心对齐在高度完全相同时才等价于顶部对齐。
+
+**改动**：
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/Views/FloatingWindow.axaml.cs` | `ApplyUnifiedAnchor(int anchorCenterY, int? referenceHeight = null)`：落点改用 `referenceHeight`（发布锚点那一侧的真实高度）计算，两扇窗因此得到同一个 `Y`；`PositionExpandedWindowAtDockAnchor` 增加 `heightOverride`，锚点夹取与落点都用同一个参考高度 |
+| `SecRandom/App.axaml.cs` | `AlignFloatingWindowAnchors()` 与 `SyncFloatingWindowAnchor()` 都把发布方的像素高度传过去：主窗启动对齐、拖动实时跟随、副窗 `Opened` 后的重放、展开结束后的补对齐全部走同一条规则 |
+| 同上 | `ApplyFloatingWindowLayout()` 把主窗 `AnchorCenterY` 写入 `SecondaryAnchorCenterY` 之前，要求主窗 `IsLoaded` 且 `Bounds.Height > 1`。主窗尚未恢复位置时它的锚点只是构造期默认值，写进去会冲掉上次保存的锚点，表现为"下次启动两扇窗都跑到屏幕顶部" |
+
+**持久化现状（检查结果）**：两侧同时显示时，纵向位置只保存一份 `FloatingWindowSettings.SecondaryAnchorCenterY`；主窗还会保存自己的 `FloatPosition`（横向由"哪一侧"决定，纵向在统一模式下不参与恢复），副窗从不写 `FloatPosition`，所以两扇窗不会争同一个坐标。启动时两扇窗都从 `SecondaryAnchorCenterY` 恢复，任一侧拖动结束后都会写回同一个值——这部分没有发现问题，之前的隐患只在"布局完成前被默认值覆盖"，现已加守卫。
+
+**验证**：`SecRandom`、`SecRandom.Desktop` 编译通过；测试集与改动前同一批失败（26 条既有）。真机回归：冷启动、拖动任一侧、收起/展开任一侧之后，两扇窗顶部应逐像素对齐；重启后高度不应回到屏幕顶部。
