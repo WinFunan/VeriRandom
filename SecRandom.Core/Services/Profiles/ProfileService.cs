@@ -2,9 +2,12 @@ using System.Text.Json;
 using Microsoft.Extensions.Logging;
 using SecRandom.Core.Abstraction;
 using SecRandom.Core.Abstraction.Services;
+using SecRandom.Core.Enums;
+using SecRandom.Core.Enums.Configs;
 using SecRandom.Core.Services.Config;
 using SecRandom.Core.Services.Draw;
 using SecRandom.Core.Services.Profiles;
+using SecRandom.Core.Services.Stats;
 using SecRandom.Shared;
 using SecRandom.Shared.Abstraction;
 using SecRandom.Shared.Models.Profile;
@@ -18,18 +21,26 @@ public static partial class CoreRuntimeServiceCollectionExtensions
     private readonly ILogger<ProfileService> _logger;
     private readonly MainConfigHandler _configHandler;
     private readonly ConfigServiceBase _configService;
+    private readonly IOverviewStatisticsService _overviewStatistics;
 
     public ProfileService(
         ILogger<ProfileService> logger,
         MainConfigHandler configHandler,
-        ConfigServiceBase configService)
+        ConfigServiceBase configService,
+        IOverviewStatisticsService overviewStatistics)
     {
         _logger = logger;
         _configHandler = configHandler;
         _configService = configService;
+        _overviewStatistics = overviewStatistics;
 
-        var studentListName = ResolveProfileName("list", "roll_call_list", _configHandler.Data.RollCallSettings.DefaultClass);
-        var prizeListName = ResolveProfileName("list", "lottery_list", _configHandler.Data.LotterySettings.DefaultPool);
+        // Consolidate legacy per-profile roster files before resolving the active names. A
+        // first run with no data remains empty; OOBE creates a list explicitly.
+        ProfileRosterDatabase.MigrateLegacyProfiles(ProfileRosterKind.RollCall, _logger);
+        ProfileRosterDatabase.MigrateLegacyProfiles(ProfileRosterKind.Lottery, _logger);
+
+        var studentListName = ResolveProfileName("roll_call_list", _configHandler.Data.RollCallSettings.DefaultClass);
+        var prizeListName = ResolveProfileName("lottery_list", _configHandler.Data.LotterySettings.DefaultPool);
 
         StudentListConfig = CreateStudentListConfig(studentListName);
         StudentHistoryConfig = CreateStudentHistoryConfig(studentListName);
@@ -38,9 +49,9 @@ public static partial class CoreRuntimeServiceCollectionExtensions
 
         _logger.LogInformation(
             "已加载默认档案：学生名单={StudentListName}，学生数量={StudentCount}，奖品池={PrizeListName}，奖品数量={PrizeCount}。",
-            StudentListConfig.Name,
+            StudentListConfig?.Name ?? NoListName,
             CurrentStudentList?.Students.Count ?? 0,
-            PrizeListConfig.Name,
+            PrizeListConfig?.Name ?? NoListName,
             CurrentPrizeList?.Prizes.Count ?? 0);
     }
 
@@ -56,8 +67,14 @@ public static partial class CoreRuntimeServiceCollectionExtensions
 
     public void LoadStudentProfile(string name, bool saveCurrent = true)
     {
-        if (name == string.Empty)
+        // 空名不是"什么都不做"，而是"当前没有名单"：删掉最后一份名单后必须真的把活动档案清空，
+        // 否则内存里还留着已删除的名单，随后任何一次保存都会把它写回磁盘。
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            ClearStudentProfile(saveCurrent);
             return;
+        }
+
         ProfileConfigBase.ValidateProfileName(name);
 
         if (StudentListConfig?.Name == name && StudentHistoryConfig?.Name == name)
@@ -84,8 +101,13 @@ public static partial class CoreRuntimeServiceCollectionExtensions
 
     public void LoadPrizeProfile(string name, bool saveCurrent = true)
     {
-        if (name == string.Empty)
+        // 与 LoadStudentProfile 同理：空名代表"当前没有奖品池"，必须清空而不是保留旧档案。
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            ClearPrizeProfile(saveCurrent);
             return;
+        }
+
         ProfileConfigBase.ValidateProfileName(name);
 
         if (PrizeListConfig?.Name == name && PrizeHistoryConfig?.Name == name)
@@ -205,11 +227,48 @@ public static partial class CoreRuntimeServiceCollectionExtensions
         }
 
         StudentHistoryConfig?.Save();
+        _overviewStatistics.RecordStudentDraw(history.Name, students.Count, now);
 
         _logger.LogInformation(
             "已记录点名历史：学生名单={StudentListName}，抽取数量={StudentCount}。",
             StudentListConfig?.Name,
             students.Count);
+    }
+
+    public void RecordGroupHistory(IReadOnlyList<Student> representatives, DateTime now, int requestedCount,
+        string drawGender = "", string courseName = "", string? drawRoundId = null, string? historyGroup = null,
+        bool includeMember = false)
+    {
+        var history = CurrentStudentHistory;
+        if (history is null || representatives.Count == 0)
+            return;
+        history.TotalRounds++;
+        history.TotalStats += representatives.Count;
+        var roundId = string.IsNullOrWhiteSpace(drawRoundId) ? Guid.NewGuid().ToString("N") : drawRoundId;
+        foreach (var student in representatives)
+        {
+            var key = GroupDrawCandidates.HistoryKey(student.Group);
+            if (!history.Students.TryGetValue(key, out var entry))
+                history.Students[key] = entry = new History();
+            entry.TotalCount++;
+            entry.LastDrawnTime = now;
+            entry.Histories.Add(new HistoryItem
+            {
+                RecordId = key,
+                RecordName = !includeMember || string.IsNullOrWhiteSpace(student.Name) ? student.Group : $"{student.Group} - {student.Name}",
+                RecordGroup = student.Group,
+                DrawGroup = student.Group,
+                DrawGender = drawGender,
+                DrawTime = now,
+                DrawRoundId = roundId,
+                DrawNumbers = requestedCount,
+                DrawMethod = (int)DrawType.Random,
+                CourseName = courseName,
+                HistoryGroup = historyGroup ?? string.Empty
+            });
+        }
+        StudentHistoryConfig?.Save();
+        _overviewStatistics.RecordStudentDraw(history.Name, representatives.Count, now);
     }
 
     public void RecordPrizeHistory(IReadOnlyList<Prize> prizes, DateTime now, int requestedCount, int drawMethod = 0, string? drawRoundId = null, string courseName = "", string? historyGroup = null)
@@ -269,6 +328,7 @@ public static partial class CoreRuntimeServiceCollectionExtensions
         }
 
         PrizeHistoryConfig?.Save();
+        _overviewStatistics.RecordPrizeDraw(history.Name, prizes.Count, now);
 
         _logger.LogInformation(
             "已记录抽奖历史：奖品池={PrizeListName}，抽取数量={PrizeCount}。",
@@ -360,12 +420,58 @@ public static partial class CoreRuntimeServiceCollectionExtensions
         PrizeHistoryConfig?.Save();
     }
 
-    private StudentListConfig CreateStudentListConfig(string name) => new(name, _logger, _configService);
-    private StudentHistoryConfig CreateStudentHistoryConfig(string name) => new(name, _logger, _configService);
-    private PrizeListConfig CreatePrizeListConfig(string name) => new(name, _logger, _configService);
-    private PrizeHistoryConfig CreatePrizeHistoryConfig(string name) => new(name, _logger, _configService);
+    private const string NoListName = "(无名单)";
 
-    private static string ResolveProfileName(string rootA, string rootB, string preferredName)
+    private StudentListConfig? CreateStudentListConfig(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : new StudentListConfig(name, _logger, _configService);
+
+    private StudentHistoryConfig? CreateStudentHistoryConfig(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : new StudentHistoryConfig(name, _logger, _configService);
+
+    private PrizeListConfig? CreatePrizeListConfig(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : new PrizeListConfig(name, _logger, _configService);
+
+    private PrizeHistoryConfig? CreatePrizeHistoryConfig(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : new PrizeHistoryConfig(name, _logger, _configService);
+
+    /// <summary>
+    ///     Detaches the active roll-call profile: after the last list is deleted there is no profile to save, record or
+    ///     reload, so every consumer must see <see langword="null" /> instead of a leftover (already deleted) file.
+    /// </summary>
+    private void ClearStudentProfile(bool saveCurrent)
+    {
+        if (StudentListConfig is null && StudentHistoryConfig is null)
+            return;
+
+        if (saveCurrent)
+        {
+            StudentListConfig?.Save();
+            StudentHistoryConfig?.Save();
+        }
+
+        StudentListConfig = null;
+        StudentHistoryConfig = null;
+        _logger.LogInformation("已清空当前点名名单档案：现在没有名单。");
+    }
+
+    /// <summary>Detaches the active prize pool for the same reason as <see cref="ClearStudentProfile" />.</summary>
+    private void ClearPrizeProfile(bool saveCurrent)
+    {
+        if (PrizeListConfig is null && PrizeHistoryConfig is null)
+            return;
+
+        if (saveCurrent)
+        {
+            PrizeListConfig?.Save();
+            PrizeHistoryConfig?.Save();
+        }
+
+        PrizeListConfig = null;
+        PrizeHistoryConfig = null;
+        _logger.LogInformation("已清空当前奖品池档案：现在没有奖品池。");
+    }
+
+    private string? ResolveProfileName(string rootName, string preferredName)
     {
         // 「不使用名单」不是真实档案名：回落到磁盘上已有的名单，绝不为哨兵创建/读取档案文件。
         if (RosterSelection.IsNone(preferredName))
@@ -374,19 +480,17 @@ public static partial class CoreRuntimeServiceCollectionExtensions
         if (preferredName != string.Empty)
             ProfileConfigBase.ValidateProfileName(preferredName);
 
-        var directory = Utils.GetDirectoryPath(rootA, rootB);
         if (preferredName != string.Empty)
         {
-            var preferredPath = Path.Combine(directory, $"{preferredName}.json");
-            if (File.Exists(preferredPath))
+            var kind = rootName == "roll_call_list" ? ProfileRosterKind.RollCall : ProfileRosterKind.Lottery;
+            if (ProfileRosterDatabase.Exists(preferredName, kind, _logger))
                 return preferredName;
         }
 
-        var existing = Directory.GetFiles(directory, "*.json")
-            .Select(Path.GetFileNameWithoutExtension)
-            .FirstOrDefault(ProfileConfigBase.IsValidProfileName);
-
-        return string.IsNullOrWhiteSpace(existing) ? "default" : existing;
+        // 目录里没有任何名单文件就是"没有名单"：不再回落到 default，否则删掉最后一份名单后重启会被凭空重建，
+        // 而"至少保留一份名单"的限制正是靠这条回落才显得存在。
+        var profileKind = rootName == "roll_call_list" ? ProfileRosterKind.RollCall : ProfileRosterKind.Lottery;
+        return ProfileRosterDatabase.GetProfileNames(profileKind, _logger).FirstOrDefault();
     }
     }
 }

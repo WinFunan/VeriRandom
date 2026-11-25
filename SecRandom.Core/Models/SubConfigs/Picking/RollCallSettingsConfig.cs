@@ -3,7 +3,7 @@ using SecRandom.Core.Enums.Configs;
 
 namespace SecRandom.Core.Models.SubConfigs.Picking;
 
-public partial class RollCallSettingsConfig : OverridableDrawSettings
+public partial class RollCallSettingsConfig : OverridableDrawSettings, IOrchestratedDrawSettings
 {
     [ObservableProperty] private DrawMode _drawMode = DrawMode.NoRepeat;
     [ObservableProperty] private ClearRecordMode _clearRecord = ClearRecordMode.Restarted;
@@ -11,6 +11,7 @@ public partial class RollCallSettingsConfig : OverridableDrawSettings
     [ObservableProperty] private DrawType _drawType = DrawType.Fair;
     [ObservableProperty] private string _algorithmId = "builtin.fair";
     [ObservableProperty] private string _defaultClass = string.Empty;
+    [ObservableProperty] private GroupMemberDisplayMode _groupMemberDisplay = GroupMemberDisplayMode.GroupOnly;
 
     /// <summary>
     ///     点名页选择器的初始记录组（空串 = 默认记录组，即只算未分组的记录）。

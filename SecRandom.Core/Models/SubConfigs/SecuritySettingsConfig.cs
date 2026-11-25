@@ -48,6 +48,7 @@ public partial class SecuritySettingsConfig : ObservableObject
     /// </summary>
     [ObservableProperty] private bool _configIntegrityIncludeRosters;
 
+
     [ObservableProperty] private bool _protectOpenSettings;
     [ObservableProperty] private bool _protectToggleMainWindow;
     [ObservableProperty] private bool _protectToggleFloatingWindow;

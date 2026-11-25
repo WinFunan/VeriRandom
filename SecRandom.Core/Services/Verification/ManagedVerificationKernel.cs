@@ -23,6 +23,57 @@ public sealed class ManagedVerificationKernel : IVerificationKernel
             && candidates.Any(candidate => candidate.IsGuaranteed || candidate.WeightMicros != 1_000_000))
             throw new InvalidOperationException("Inventory permutation requires equally weighted, unrestricted tickets.");
 
+        // An orchestrated draw commits the order itself: each drawn candidate carries its 1-based position in the
+        // round's arranged order in the weight slot, so the replay returns exactly those candidates in exactly
+        // that order and consumes no random material. A sparse or duplicated position is a malformed commitment,
+        // not something to paper over by sampling.
+        if (input.SamplingMode == VerificationSamplingMode.SequentialOrder)
+        {
+            var ordered = candidates
+                .Where(candidate => candidate.WeightMicros > 0)
+                .OrderBy(candidate => candidate.WeightMicros)
+                .ToList();
+            var dense = ordered.Count == input.Count && !candidates.Any(candidate => candidate.IsGuaranteed);
+            for (var index = 0; dense && index < ordered.Count; index++)
+                dense = ordered[index].WeightMicros == index + 1;
+            if (!dense)
+                throw new InvalidOperationException("Orchestrated draws require a dense, unique committed order.");
+
+            return new VerificationKernelResult
+            {
+                Winners = ordered.Select(candidate => new VerificationWinner(candidate.RecordId, candidate.OccurrenceIndex)).ToList()
+            };
+        }
+
+        if (input.SamplingMode == VerificationSamplingMode.GroupUniform)
+        {
+            if (candidates.Any(candidate => candidate.IsGuaranteed || candidate.WeightMicros != 1_000_000))
+                throw new InvalidOperationException("Group-uniform sampling requires equally weighted, unrestricted members.");
+
+            var groups = candidates
+                .GroupBy(candidate => candidate.OccurrenceIndex)
+                .OrderBy(group => group.Key)
+                .Select(group => group.ToList())
+                .ToList();
+            if (groups.Count == 0 || input.Count > groups.Count
+                || groups.Select((_, index) => index).Any(index => groups[index].Any(candidate =>
+                    candidate.OccurrenceIndex != (uint)index)))
+                throw new InvalidOperationException("Group-uniform sampling requires dense group buckets and a drawable group count.");
+
+            var groupWinners = new List<VerificationWinner>(input.Count);
+            var groupRandom = new VerificationChaCha20Random(seed);
+            for (var index = 0; index < input.Count; index++)
+            {
+                var selectedGroupIndex = checked(index + (int)groupRandom.NextBelow((ulong)(groups.Count - index)));
+                (groups[index], groups[selectedGroupIndex]) = (groups[selectedGroupIndex], groups[index]);
+                var members = groups[index];
+                var selectedMember = members[checked((int)groupRandom.NextBelow((ulong)members.Count))];
+                groupWinners.Add(new VerificationWinner(selectedMember.RecordId, selectedMember.OccurrenceIndex));
+            }
+
+            return new VerificationKernelResult { Winners = groupWinners };
+        }
+
         var guaranteed = candidates.Where(candidate => candidate.IsGuaranteed).ToList();
         var winners = new List<VerificationWinner>(input.Count);
         var random = new VerificationChaCha20Random(seed);

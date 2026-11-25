@@ -5,7 +5,9 @@ using SecRandom.Core.Services.Archive;
 using SecRandom.Core.Services.Config;
 using SecRandom.Core.Services.Draw;
 using SecRandom.Core.Services.HistoryQuery;
+using SecRandom.Core.Services.Orchestration;
 using SecRandom.Core.Services.Profiles;
+using SecRandom.Core.Services.Stats;
 
 namespace SecRandom.Core.Services;
 
@@ -19,12 +21,19 @@ public static partial class CoreRuntimeServiceCollectionExtensions
         services.AddSingleton<MainConfigHandler>();
         services.AddSingleton<IProfileService, ProfileService>();
         services.AddSingleton<IHistoryGroupCatalog, HistoryGroupCatalog>();
+        services.AddSingleton<OverviewStatisticsService>();
+        services.AddSingleton<IOverviewStatisticsService>(services =>
+            services.GetRequiredService<OverviewStatisticsService>());
+        services.AddSingleton<IRandomNumberStatisticsService>(services =>
+            services.GetRequiredService<OverviewStatisticsService>());
         services.AddSingleton<IProfileCatalogEditor, ProfileCatalogEditor>();
         services.AddSingleton<IProfileCatalogManager, ProfileCatalogManager>();
         services.AddSingleton<IDrawTemporaryRecordService, DrawTemporaryRecordService>();
         services.AddSingleton<IDrawCommitService, DrawCommitCoordinator>();
         services.AddTransient<IRollCallSession, RollCallSession>();
         services.AddTransient<ILotterySession, LotterySession>();
+        services.AddSingleton<IOrchestrationStore, OrchestrationStore>();
+        services.AddTransient<OrchestrationScheduler>();
         services.AddSingleton<IHistoryQueryService, HistoryQueryService>();
         services.AddSingleton<IHistoryExportService, HistoryExportService>();
         services.AddSingleton<IRollCallAlgorithmRegistry, RollCallAlgorithmRegistry>();

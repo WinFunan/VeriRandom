@@ -5,7 +5,7 @@ namespace SecRandom.Langs.SettingsPages.Announcements;
 using System.Globalization;
 using System.Resources;
 
-public static class Resources
+public static partial class Resources
 {
     private static readonly ResourceManager Manager = new("SecRandom.Langs.SettingsPages.Announcements.Resources", typeof(Resources).Assembly);
     public static CultureInfo? Culture { get; set; }

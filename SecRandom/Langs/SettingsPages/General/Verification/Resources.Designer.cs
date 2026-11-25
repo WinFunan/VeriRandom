@@ -5,7 +5,7 @@ namespace SecRandom.Langs.SettingsPages.General.Verification;
 using System.Globalization;
 using System.Resources;
 
-public class Resources
+public partial class Resources
 {
     private static readonly ResourceManager ResourceManagerInstance = new(
         "SecRandom.Langs.SettingsPages.General.Verification.Resources", typeof(Resources).Assembly);

@@ -4,7 +4,7 @@ using SecRandom.Core.Helpers;
 
 namespace SecRandom.Core.Models.SubConfigs.Picking;
 
-public partial class LotterySettingsConfig : OverridableDrawSettings
+public partial class LotterySettingsConfig : OverridableDrawSettings, IOrchestratedDrawSettings
 {
     [ObservableProperty] private DrawMode _drawMode = DrawMode.NoRepeat;
     [ObservableProperty] private ClearRecordMode _clearRecord = ClearRecordMode.Restarted;
@@ -14,6 +14,7 @@ public partial class LotterySettingsConfig : OverridableDrawSettings
     [ObservableProperty] private string _algorithmId = "builtin.inventory";
     [ObservableProperty] private string _defaultPool = string.Empty;
     [ObservableProperty] private LotteryShowRandomMode _lotteryShowRandom = LotteryShowRandomMode.PrizeIdPrizeBreakGroupHyphenMember;
+    [ObservableProperty] private bool _showGroupMember;
     [ObservableProperty] private string _customLotteryShowRandomFormat = LotteryProcessDisplayFormatter.DefaultTemplate;
     [ObservableProperty] private bool _lotteryImage = false;
     [ObservableProperty] private StudentImagePositionMode _lotteryImagePosition = StudentImagePositionMode.Left;

@@ -5,9 +5,9 @@ using SecRandom.Core.Models.Verification;
 using SecRandom.Core.Services.Draw.Exceptions;
 using SecRandom.Core.Services.Profiles;
 using SecRandom.Shared.Extensions;
-using SecRandom.Shared.Interfaces;
 using SecRandom.Shared.Models.Profile;
 using SecRandom.Shared.Models.Verification;
+using System.Security.Cryptography;
 using System.Text.Json;
 using VerificationDrawKind = SecRandom.Shared.Models.Verification.VerificationDrawKind;
 
@@ -15,6 +15,32 @@ namespace SecRandom.Core.Services.Draw;
 
 public partial class DrawEngine
 {
+    // Compatibility overload retained for plugins compiled against the pre-V3 verification entry point.
+    public VerificationDrawInput CreateStudentVerificationInput(
+        int count,
+        IReadOnlyCollection<Student> candidates,
+        DrawSettingsType drawSettingsType,
+        string courseName,
+        bool includeInternalRules,
+        string rosterDigest = "",
+        string? historyGroup = null,
+        DrawMode? drawModeOverride = null) => CreateStudentVerificationInput(
+            count, candidates, drawSettingsType, courseName, historyGroup, rosterDigest, drawModeOverride);
+
+    // Compatibility overload retained for plugins compiled against the pre-V3 verification entry point.
+    public VerificationDrawInput CreatePrizeVerificationInput(
+        int count,
+        IReadOnlyDictionary<string, int> temporaryCounts,
+        bool includeInternalRules,
+        string rosterDigest = "",
+        string? historyGroup = null) => CreatePrizeVerificationInput(
+            count, temporaryCounts, historyGroup, rosterDigest);
+
+    public bool IsStudentOrchestratedMode(DrawSettingsType drawSettingsType, DrawMode? drawModeOverride = null) =>
+        (drawModeOverride ?? GetStudentDrawMode(drawSettingsType)) == DrawMode.Orchestrated;
+
+    public bool IsLotteryOrchestratedMode() => ConfigData.LotterySettings.DrawMode == DrawMode.Orchestrated;
+
     /// <summary>
     ///     Freezes the same prepared student pool used by the draw page into a deterministic verification request.
     /// </summary>
@@ -23,31 +49,28 @@ public partial class DrawEngine
         IReadOnlyCollection<Student> candidates,
         DrawSettingsType drawSettingsType,
         string courseName = "",
-        string? historyGroup = null) => CreateStudentVerificationInput(
-        count,
-        candidates,
-        drawSettingsType,
-        courseName,
-        includeInternalRules: true,
-        historyGroup: historyGroup);
-
-    public VerificationDrawInput CreateStudentVerificationInput(
-        int count,
-        IReadOnlyCollection<Student> candidates,
-        DrawSettingsType drawSettingsType,
-        string courseName,
-        bool includeInternalRules,
+        string? historyGroup = null,
         string rosterDigest = "",
-        string? historyGroup = null)
+        DrawMode? drawModeOverride = null,
+        DrawType? drawTypeOverride = null)
     {
         var preparedCandidates = candidates.Where(student => student.IsCandidate).ToList();
         if (preparedCandidates.Count == 0 || count <= 0 || count > preparedCandidates.Count)
             throw new InvalidOperationException("The prepared student pool cannot satisfy this draw.");
 
-        var drawType = GetStudentDrawType(drawSettingsType);
-        var drawMode = GetStudentDrawMode(drawSettingsType);
+        var drawType = drawTypeOverride ?? GetStudentDrawType(drawSettingsType);
+        // 覆盖只为一个场景存在：抽奖轮里附带的「分配学生」是这一轮自己的随机分配，点名通道即便配了编排，
+        // 也不该把那轮的点名排布塞进抽奖证明里。其它调用方一律沿用配置里的模式。
+        var drawMode = drawModeOverride ?? GetStudentDrawMode(drawSettingsType);
+        // An orchestrated draw does not sample: the participant comes from the arranged schedule, and its proof
+        // must commit those positions (StudentOrchestrated + SequentialOrder) instead of a weighted pool. Routing
+        // it through the sampled entry point would produce a proof that replays as a random draw, i.e. exactly the
+        // claim orchestration is supposed to avoid, so fail loudly until the orchestration session builds its own.
+        if (drawMode == DrawMode.Orchestrated)
+            throw new InvalidOperationException(
+                "Orchestrated draws must build their verification input from the arranged schedule.");
         var executionPolicy = StudentDrawExecutionPolicy.DesktopConfigured(drawType, ConfigData.FairDrawSettings,
-            drawSettingsType switch
+            drawTypeOverride == DrawType.Random ? "builtin.random" : drawSettingsType switch
             {
                 DrawSettingsType.RollCall => ConfigData.RollCallSettings.AlgorithmId,
                 DrawSettingsType.QuickDraw => ConfigData.QuickDrawSettings.AlgorithmId,
@@ -66,17 +89,45 @@ public partial class DrawEngine
             throw new NoEligibleCandidatesException("The prepared student pool has no drawable candidate.", exception);
         }
 
-        var frozen = FreezeCandidates(prepared.WeightedCandidates, includeInternalRules);
+        var frozen = FreezeCandidates(prepared.WeightedCandidates);
         if (count > frozen.Count)
             throw new InvalidOperationException("The prepared student pool cannot satisfy this draw.");
         EnsureDrawableWeight(frozen, count);
-        var hasInternalRules = includeInternalRules
-                               && prepared.WeightedCandidates.Any(candidate => GetBehindSceneSettings(candidate.Candidate) is { IsAttachSettingsEnabled: true });
-        var algorithmProfile = GetStudentAlgorithmProfile(drawType, drawMode, hasInternalRules);
+        // 上游 3.2.0 移除了「幕后」内部规则对抽取的实际加权，审计载荷也把对应字段固定为 disabled/null，
+        // 因此验证输入不再声明内部规则。幕后附加设置的界面仍在，但暂不影响权重——见 DownStream_Change 的同步记录。
+        var algorithmProfile = GetStudentAlgorithmProfile(drawType, drawMode);
 
         // Captured here, where the pre-gate pool and its history counts are still in hand: nothing downstream keeps
         // either of them, and the evidence is worthless if it is reconstructed later from a changed roster.
         var gateEvidence = BuildGateEvidence(preparedCandidates, prepared, executionPolicy);
+
+        var auditPayload = CreateAuditPayload("student", count, frozen, prepared.HistoryCache, new
+
+            {
+                fairDraw = drawType == DrawType.Fair,
+                algorithmProfile = algorithmProfile.ToString(),
+                repeatMode = ToAuditName(drawMode),
+                halfRepeatLimit = drawMode == DrawMode.HalfRepeat ? GetStudentRepeatThreshold(drawSettingsType) : (int?)null,
+                // Declares which slice of the profile history the per-candidate historyCount/lastDrawnUtc below
+                // were taken from. The group name itself never leaves the device: it is user-typed text that can
+                // contain a class or a person's name. A narrowed scope is exactly what makes these counts legal to
+                // read as "not the whole history", so it ships with the audit payload rather than being assumed.
+                historyScope = ToHistoryScopeName(courseName, historyGroup),
+                averageGapProtectionApplied = executionPolicy.DrawType == DrawType.Fair
+                                              && executionPolicy.FairDrawSettings.Mode == FairDrawMode.UniformFirst,
+                candidateCountBeforeAverageGapProtection = preparedCandidates.Count,
+                candidateCountAfterAverageGapProtection = prepared.UsableCandidates.Count,
+                averageGapProtectionThreshold = AverageGapProtectionThreshold,
+                batchSize = count,
+                // Retained for wire compatibility with the 3.x replay service. The unified weight math no longer
+                // consumes these horizon/floor constants; they stay declared so an older reader still finds its
+                // expected keys instead of treating the payload as truncated. The zero-probability policy of the
+                // random-first mode is already visible per candidate through weightMicros = 0, which is why this
+                // block needed no new field (the service validates a fixed property allow-list).
+                shareDebtPersonalHorizonRounds = ShareDebtPersonalHorizonRounds,
+                shareDebtDimensionHorizonPerPick = ShareDebtDimensionHorizonPerPick,
+                shareDebtRandomFloor = ShareDebtRandomFloor
+            }, rosterDigest);
 
         return new VerificationDrawInput
         {
@@ -88,26 +139,77 @@ public partial class DrawEngine
             Count = count,
             Candidates = frozen,
             GateEvidence = gateEvidence,
-            AuditPayload = CreateAuditPayload("student", count, frozen, prepared.WeightedCandidates, prepared.HistoryCache, includeInternalRules, new
+            AuditPayload = auditPayload,
+            DrawModeToken = ToAuditName(drawMode),
+            HistoryScope = ToHistoryScopeName(courseName, historyGroup)
+        };
+    }
+
+    /// <summary>
+    ///     Freezes a group draw as anonymous member candidates. The occurrence slot carries a per-proof, randomly
+    ///     assigned group bucket, allowing replay to sample groups uniformly and then members uniformly without
+    ///     transmitting group names or a reusable group identifier.
+    /// </summary>
+    public VerificationDrawInput CreateGroupVerificationInput(
+        int count,
+        IReadOnlyList<GroupDrawCandidates.Group> groups,
+        DrawMode drawMode,
+        int halfRepeat,
+        string courseName = "",
+        string? historyGroup = null,
+        string rosterDigest = "")
+    {
+        ArgumentNullException.ThrowIfNull(groups);
+        if (groups.Count == 0 || count <= 0 || count > groups.Count)
+            throw new InvalidOperationException("The prepared group pool cannot satisfy this draw.");
+
+        var groupOrdinals = Enumerable.Range(0, groups.Count).Select(index => (uint)index).ToArray();
+        for (var index = groupOrdinals.Length - 1; index > 0; index--)
+        {
+            var selected = RandomNumberGenerator.GetInt32(index + 1);
+            (groupOrdinals[index], groupOrdinals[selected]) = (groupOrdinals[selected], groupOrdinals[index]);
+        }
+
+        HashSet<Guid> seenRecordIds = [];
+        List<VerificationCandidate> frozen = [];
+        for (var groupIndex = 0; groupIndex < groups.Count; groupIndex++)
+        {
+            var group = groups[groupIndex];
+            if (string.IsNullOrWhiteSpace(group.Name) || group.Members.Count == 0)
+                throw new InvalidOperationException("Every drawable group must contain a member.");
+
+            foreach (var student in group.Members)
             {
-                fairDraw = drawType == DrawType.Fair,
-                algorithmProfile = algorithmProfile.ToString(),
-                repeatMode = ToAuditName(drawMode),
-                halfRepeatLimit = drawMode == DrawMode.HalfRepeat ? GetStudentRepeatThreshold(drawSettingsType) : (int?)null,
-                // Declares which slice of the profile history the per-candidate historyCount/lastDrawnUtc below
-                // were taken from. The group name itself never leaves the device: it is user-typed text that can
-                // contain a class or a person's name. A narrowed scope is exactly what makes these counts legal to
-                // read as "not the whole history", so it ships with the audit payload rather than being assumed.
-                historyScope = ToHistoryScopeName(courseName, historyGroup),
-                averageGapProtectionApplied = executionPolicy.DrawType == DrawType.Fair,
-                candidateCountBeforeAverageGapProtection = preparedCandidates.Count,
-                candidateCountAfterAverageGapProtection = prepared.UsableCandidates.Count,
-                averageGapProtectionThreshold = AverageGapProtectionThreshold,
-                batchSize = count,
-                shareDebtPersonalHorizonRounds = ShareDebtPersonalHorizonRounds,
-                shareDebtDimensionHorizonPerPick = ShareDebtDimensionHorizonPerPick,
-                shareDebtRandomFloor = ShareDebtRandomFloor
-            }, rosterDigest)
+                var recordId = EnsureRecordId(student);
+                if (!seenRecordIds.Add(recordId))
+                    throw new InvalidOperationException("A student may belong to only one group in a proof pool.");
+                frozen.Add(new VerificationCandidate(recordId, groupOrdinals[groupIndex], 1_000_000, false));
+            }
+        }
+
+        frozen = frozen.OrderBy(candidate => candidate.RecordId.ToString("N"), StringComparer.Ordinal)
+            .ThenBy(candidate => candidate.OccurrenceIndex).ToList();
+        var profile = VerificationAlgorithmProfile.StudentGroupUniform;
+        var auditPayload = CreateAuditPayload("group", count, frozen, new Dictionary<Student, History>(), new
+        {
+            fairDraw = false,
+            algorithmProfile = profile.ToString(),
+            repeatMode = ToAuditName(drawMode),
+            halfRepeatLimit = drawMode == DrawMode.HalfRepeat ? halfRepeat : (int?)null,
+            historyScope = ToHistoryScopeName(courseName, historyGroup),
+            groupCount = groups.Count
+        }, rosterDigest);
+
+        return new VerificationDrawInput
+        {
+            Kind = VerificationDrawKind.Student,
+            SamplingMode = VerificationSamplingMode.GroupUniform,
+            AlgorithmProfile = profile,
+            Count = count,
+            Candidates = frozen,
+            AuditPayload = auditPayload,
+            DrawModeToken = ToAuditName(drawMode),
+            HistoryScope = ToHistoryScopeName(courseName, historyGroup)
         };
     }
 
@@ -117,23 +219,8 @@ public partial class DrawEngine
     public VerificationDrawInput CreatePrizeVerificationInput(
         int count,
         IReadOnlyDictionary<string, int> temporaryCounts,
-        string? historyGroup = null) => CreatePrizeVerificationInput(
-        count,
-        temporaryCounts,
-        includeInternalRules: true,
-        historyGroup: historyGroup);
-
-    /// <param name="historyGroup">
-    ///     Accepted for signature symmetry with the student entry points and reserved for the persistent
-    ///     prize-history scope. The verified prize pool is built from temporary counts only, so it does not
-    ///     narrow this request; the anonymous audit payload therefore stays unchanged.
-    /// </param>
-    public VerificationDrawInput CreatePrizeVerificationInput(
-        int count,
-        IReadOnlyDictionary<string, int> temporaryCounts,
-        bool includeInternalRules,
-        string rosterDigest = "",
-        string? historyGroup = null)
+        string? historyGroup = null,
+        string rosterDigest = "")
     {
         var historyCache = BuildPrizeTemporaryHistoryCache(PrizeList.Prizes, temporaryCounts);
         List<Prize> usable;
@@ -150,40 +237,45 @@ public partial class DrawEngine
         if (count <= 0 || count > weighted.Count)
             throw new InvalidOperationException("The prepared prize pool cannot satisfy this draw.");
 
-        var frozen = FreezeCandidates(weighted, includeInternalRules);
+        var frozen = FreezeCandidates(weighted);
         if (count > frozen.Count)
             throw new InvalidOperationException("The prepared prize pool cannot satisfy this draw.");
         EnsureDrawableWeight(frozen, count);
-        var hasInternalRules = includeInternalRules
-                               && weighted.Any(candidate => GetBehindSceneSettings(candidate.Candidate) is { IsAttachSettingsEnabled: true });
         var lotteryDrawType = ConfigData.LotterySettings.DrawType;
         var lotteryDrawMode = ConfigData.LotterySettings.DrawMode;
-        var samplingMode = lotteryDrawType == LotteryDrawType.Count && !hasInternalRules
+        if (lotteryDrawMode == DrawMode.Orchestrated)
+            throw new InvalidOperationException(
+                "Orchestrated draws must build their verification input from the arranged schedule.");
+        var samplingMode = lotteryDrawType == LotteryDrawType.Count
             ? VerificationSamplingMode.InventoryPermutation
             : VerificationSamplingMode.WeightedWithoutReplacement;
+        var auditPayload = CreateAuditPayload("prize", count, frozen, historyCache, new
+        {
+            samplingAlgorithm = samplingMode == VerificationSamplingMode.InventoryPermutation
+                ? "inventory-partial-permutation"
+                : "weighted-without-replacement",
+            inventoryEntriesEqualWeight = samplingMode == VerificationSamplingMode.InventoryPermutation,
+            // Reserved compatibility marker; count-mode draws no longer have an insider fallback.
+            internalRulesRequireWeightedFallback = false,
+            algorithmProfile = GetLotteryAlgorithmProfile(lotteryDrawType, lotteryDrawMode).ToString(),
+            lotteryMode = lotteryDrawType == LotteryDrawType.Count ? "count" : "pan",
+            repeatMode = lotteryDrawType == LotteryDrawType.Pan ? ToAuditName(lotteryDrawMode) : null,
+            halfRepeatLimit = lotteryDrawType == LotteryDrawType.Pan && lotteryDrawMode == DrawMode.HalfRepeat
+                ? GetLotteryRepeatThreshold()
+                : (int?)null
+        }, rosterDigest);
         return new VerificationDrawInput
         {
             Kind = VerificationDrawKind.Prize,
             SamplingMode = samplingMode,
-            AlgorithmProfile = GetLotteryAlgorithmProfile(lotteryDrawType, lotteryDrawMode, hasInternalRules),
+            AlgorithmProfile = GetLotteryAlgorithmProfile(lotteryDrawType, lotteryDrawMode),
             Count = count,
             Candidates = frozen,
-            AuditPayload = CreateAuditPayload("prize", count, frozen, weighted, historyCache, includeInternalRules, new
-            {
-                samplingAlgorithm = samplingMode == VerificationSamplingMode.InventoryPermutation
-                    ? "inventory-partial-permutation"
-                    : "weighted-without-replacement",
-                inventoryEntriesEqualWeight = samplingMode == VerificationSamplingMode.InventoryPermutation,
-                internalRulesRequireWeightedFallback = samplingMode == VerificationSamplingMode.WeightedWithoutReplacement
-                    && lotteryDrawType == LotteryDrawType.Count
-                    && hasInternalRules,
-                algorithmProfile = GetLotteryAlgorithmProfile(lotteryDrawType, lotteryDrawMode, hasInternalRules).ToString(),
-                lotteryMode = lotteryDrawType == LotteryDrawType.Count ? "count" : "pan",
-                repeatMode = lotteryDrawType == LotteryDrawType.Pan ? ToAuditName(lotteryDrawMode) : null,
-                halfRepeatLimit = lotteryDrawType == LotteryDrawType.Pan && lotteryDrawMode == DrawMode.HalfRepeat
-                    ? GetLotteryRepeatThreshold()
-                    : (int?)null
-            }, rosterDigest)
+            AuditPayload = auditPayload,
+            // Count-mode inventory has no repeat semantics of its own, so it declares the sampling shape instead of
+            // borrowing the configured (and unused) repeat mode.
+            DrawModeToken = lotteryDrawType == LotteryDrawType.Count ? "inventory" : ToAuditName(lotteryDrawMode),
+            HistoryScope = "global"
         };
     }
 
@@ -230,6 +322,7 @@ public partial class DrawEngine
             operation = "number",
             requestedCount = count,
             candidateCount = ordered.Length,
+            // Reserved compatibility markers; insider settings are no longer generated or applied.
             internalSettingsApplied = false,
             internalCandidateCount = 0,
             internalExcludedCandidateCount = 0,
@@ -254,28 +347,18 @@ public partial class DrawEngine
             AlgorithmProfile = VerificationAlgorithmProfile.NumberUniformPermutation,
             Count = count,
             Candidates = candidates,
-            AuditPayload = auditPayload
+            AuditPayload = auditPayload,
+            // The audit declares "no-repeat"; the range holds every ticket exactly once, so the readable context
+            // repeats that same token rather than inventing a number-specific mode name.
+            DrawModeToken = "no-repeat",
+            HistoryScope = "global"
         };
     }
 
     private static VerificationAlgorithmProfile GetStudentAlgorithmProfile(
         DrawType drawType,
-        DrawMode drawMode,
-        bool hasInternalRules)
+        DrawMode drawMode)
     {
-        if (hasInternalRules)
-        {
-            return (drawType, drawMode) switch
-            {
-                (DrawType.Fair, DrawMode.Repeat) => VerificationAlgorithmProfile.StudentFairInternalRuleRepeat,
-                (DrawType.Fair, DrawMode.NoRepeat) => VerificationAlgorithmProfile.StudentFairInternalRuleNoRepeat,
-                (DrawType.Fair, _) => VerificationAlgorithmProfile.StudentFairInternalRuleHalfRepeat,
-                (_, DrawMode.Repeat) => VerificationAlgorithmProfile.StudentRandomInternalRuleRepeat,
-                (_, DrawMode.NoRepeat) => VerificationAlgorithmProfile.StudentRandomInternalRuleNoRepeat,
-                _ => VerificationAlgorithmProfile.StudentRandomInternalRuleHalfRepeat
-            };
-        }
-
         return (drawType, drawMode) switch
         {
             (DrawType.Fair, DrawMode.Repeat) => VerificationAlgorithmProfile.StudentFairRepeat,
@@ -289,13 +372,10 @@ public partial class DrawEngine
 
     private static VerificationAlgorithmProfile GetLotteryAlgorithmProfile(
         LotteryDrawType drawType,
-        DrawMode drawMode,
-        bool hasInternalRules)
+        DrawMode drawMode)
     {
         if (drawType == LotteryDrawType.Count)
-            return hasInternalRules
-                ? VerificationAlgorithmProfile.LotteryCountInternalRule
-                : VerificationAlgorithmProfile.LotteryInventoryCount;
+            return VerificationAlgorithmProfile.LotteryInventoryCount;
 
         return drawMode switch
         {
@@ -312,33 +392,19 @@ public partial class DrawEngine
         _ => ConfigData.RollCallSettings.DrawMode
     };
 
-    private static string ToAuditName(DrawMode drawMode) => drawMode switch
-    {
-        DrawMode.Repeat => "repeat",
-        DrawMode.NoRepeat => "no-repeat",
-        DrawMode.HalfRepeat => "half-repeat",
-        _ => "unknown"
-    };
+    private static string ToAuditName(DrawMode drawMode) => DrawModeCatalog.ToToken(drawMode);
 
     /// <summary>
     ///     Names the history scope a draw's per-candidate history counts came from, for the anonymous audit payload.
     /// </summary>
     /// <remarks>
-    ///     The two narrowing axes are independent and intersecting: an empty course means the whole profile history
-    ///     was read, a <see langword="null" /> group means no record-group filter was applied, and both together mean
-    ///     the counts are the intersection. The empty group string is <i>not</i> "no filter" — it is the default
-    ///     record group, so it narrows the history like any other group and must report a group scope. Only the scope
-    ///     name leaves the device — never the course or group name — because both are user-typed text that can carry
-    ///     a class or a person's name.
+    ///     Course names are recording metadata and never narrow the history counts. A <see langword="null" /> group
+    ///     means no record-group filter was applied; the empty group string is the default record group and therefore
+    ///     still narrows the history. Only the scope name leaves the device — never the group name — because it is
+    ///     user-typed text that can carry a class or a person's name.
     /// </remarks>
-    private static string ToHistoryScopeName(string courseName, string? historyGroup) =>
-        (string.IsNullOrWhiteSpace(courseName), historyGroup is null) switch
-        {
-            (true, true) => "global",
-            (false, true) => "course",
-            (true, false) => "history-group",
-            _ => "course-and-history-group"
-        };
+    private static string ToHistoryScopeName(string _, string? historyGroup) =>
+        historyGroup is null ? "global" : "history-group";
 
     /// <summary>
     ///     Rejects a frozen pool that cannot actually produce <paramref name="count"/> winners. Shielded
@@ -384,12 +450,9 @@ public partial class DrawEngine
     }
 
     private static IReadOnlyList<VerificationCandidate> FreezeCandidates<TCandidate>(
-        IReadOnlyList<WeightedCandidate<TCandidate>> weightedCandidates,
-        bool includeInternalRules)
-        where TCandidate : IAttachableSettingsObject
+        IReadOnlyList<WeightedCandidate<TCandidate>> weightedCandidates)
     {
         Dictionary<Guid, uint> occurrences = [];
-        HashSet<Guid> guaranteedRecordIds = [];
         List<VerificationCandidate> result = [];
         foreach (var weighted in weightedCandidates)
         {
@@ -397,29 +460,17 @@ public partial class DrawEngine
             var occurrence = occurrences.GetValueOrDefault(recordId);
             occurrences[recordId] = checked(occurrence + 1);
 
-            var settings = includeInternalRules ? GetBehindSceneSettings(weighted.Candidate) : null;
-            var probability = settings is { IsAttachSettingsEnabled: true }
-                ? Math.Clamp(settings.Probability, 0d, 100d)
-                : 100d;
-            if (probability <= 0)
-                continue;
-
-            var guaranteed = settings is { IsAttachSettingsEnabled: true } && probability >= 100d;
-            if (guaranteed && !guaranteedRecordIds.Add(recordId))
-                continue;
-
-            var effectiveWeight = guaranteed ? 1.0 : weighted.Weight * (probability / 100.0);
             result.Add(new VerificationCandidate(
                 recordId,
                 occurrence,
-                ToWeightMicros(effectiveWeight),
-                guaranteed));
+                ToWeightMicros(weighted.Weight),
+                false));
         }
 
         return result;
     }
 
-    private static Guid GetRecordId(IAttachableSettingsObject candidate)
+    private static Guid GetRecordId<TCandidate>(TCandidate candidate)
     {
         return candidate switch
         {
@@ -441,6 +492,11 @@ public partial class DrawEngine
         return prize.RecordId;
     }
 
+    // Midnight UTC of the local day the draw happened on. Written as a real instant rather than a date string so
+    // older readers that expect a timestamp keep parsing the audit payload.
+    private static DateTime CoarsenLastDrawn(DateTime value) =>
+        DateTime.SpecifyKind(value.ToUniversalTime().Date, DateTimeKind.Utc);
+
     private static long ToWeightMicros(double weight)
     {
         if (double.IsNaN(weight) || double.IsInfinity(weight) || weight < 0)
@@ -457,31 +513,11 @@ public partial class DrawEngine
         string operation,
         int count,
         IReadOnlyList<VerificationCandidate> candidates,
-        IReadOnlyList<WeightedCandidate<TCandidate>> weightedCandidates,
         IReadOnlyDictionary<TCandidate, History> historyCache,
-        bool includeInternalRules,
-        object? fairness = null,
-        string rosterDigest = "")
-        where TCandidate : IAttachableSettingsObject
+        object? fairness,
+        string rosterDigest)
     {
         var historyByRecordId = historyCache.ToDictionary(pair => GetRecordId(pair.Key), pair => pair.Value);
-        Dictionary<Guid, double?> internalSettingsByRecordId = [];
-        var internalExcludedCandidateCount = 0;
-        foreach (var weighted in weightedCandidates)
-        {
-            var recordId = GetRecordId(weighted.Candidate);
-            var settings = includeInternalRules ? GetBehindSceneSettings(weighted.Candidate) : null;
-            if (settings is not { IsAttachSettingsEnabled: true })
-            {
-                internalSettingsByRecordId[recordId] = null;
-                continue;
-            }
-
-            var probability = Math.Clamp(settings.Probability, 0d, 100d);
-            internalSettingsByRecordId[recordId] = probability;
-            if (probability <= 0)
-                internalExcludedCandidateCount++;
-        }
         var ordered = candidates
             .OrderBy(candidate => candidate.RecordId.ToString("N"), StringComparer.Ordinal)
             .ThenBy(candidate => candidate.OccurrenceIndex)
@@ -495,12 +531,18 @@ public partial class DrawEngine
                     candidate.OccurrenceIndex,
                     candidate.WeightMicros,
                     candidate.IsGuaranteed,
-                    internalSettingApplied = internalSettingsByRecordId.GetValueOrDefault(candidate.RecordId) is not null,
-                    internalProbability = internalSettingsByRecordId.GetValueOrDefault(candidate.RecordId),
+                    // Keep these nullable fields in the v2 audit shape for verifier compatibility. The insider
+                    // feature is removed, so every new proof writes them as disabled/null.
+                    internalSettingApplied = false,
+                    internalProbability = (double?)null,
                     historyCount = history?.TotalCount ?? 0,
+                    // Day precision only: a candidate's exact last-drawn instant is a behavioural fingerprint that
+                    // links this record to unrelated proofs (and, with the timestamp field, to a real lesson time).
+                    // The audit needs "how stale is this count", not the minute it happened, so the clock time is
+                    // dropped here and the day survives.
                     lastDrawnUtc = history is null || history.LastDrawnTime == DateTime.MinValue
                         ? (DateTime?)null
-                        : history.LastDrawnTime.ToUniversalTime()
+                        : CoarsenLastDrawn(history.LastDrawnTime)
                 };
             })
             .ToArray();
@@ -511,10 +553,9 @@ public partial class DrawEngine
             operation,
             requestedCount = count,
             candidateCount = ordered.Length,
-            internalSettingsApplied = ordered.Any(candidate => candidate.internalSettingApplied)
-                                      || internalExcludedCandidateCount > 0,
-            internalCandidateCount = ordered.Count(candidate => candidate.internalSettingApplied),
-            internalExcludedCandidateCount,
+            internalSettingsApplied = false,
+            internalCandidateCount = 0,
+            internalExcludedCandidateCount = 0,
             fairness,
             // The roster's RecordId-to-display mapping. Anonymous: a digest only, never names or numbers.
             rosterDigest = string.IsNullOrWhiteSpace(rosterDigest) ? null : rosterDigest,

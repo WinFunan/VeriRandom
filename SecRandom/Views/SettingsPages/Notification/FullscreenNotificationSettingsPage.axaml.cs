@@ -24,6 +24,7 @@ using SecRandom.Core.Models.Notification;
 using SecRandom.Core.Models.SubConfigs;
 using SecRandom.Core.Services.Config;
 using SecRandom.Core.Services.Notification;
+using SecRandom.Core.Services.Presentation;
 using SecRandom.Helpers;
 using SecRandom.Models;
 using SecRandom.Services.Notification;
@@ -84,11 +85,18 @@ public partial class FullscreenNotificationSettingsPage : UserControl, INotifyPr
 
     public IReadOnlyList<AccentColorModeOption> AccentColorModeOptions { get; private set; }
 
-    /// <summary>文案分区（含打字机速度）只在打字机样式下有意义，其余样式直接展示结果画面。</summary>
-    public bool IsTypewriterStyle => Settings.AnimationStyle == FullscreenAnimationStyle.Typewriter;
+    /// <summary>
+    ///     低配模式将全屏通知固定为直接展示结果，动画样式控件置灰并显示实际生效值。
+    /// </summary>
+    public bool IsLowSpecModeActive => UiRenderQuality.IsLowSpecMode;
 
-    /// <summary>背景图导入、模糊与背景不透明度只在自定义图片模式下出现。</summary>
+    /// <summary>文案分区（含打字机速度）只在打字机样式下有意义，其余样式直接展示结果画面。</summary>
+    public bool IsTypewriterStyle => !IsLowSpecModeActive && Settings.AnimationStyle == FullscreenAnimationStyle.Typewriter;
+
+    /// <summary>背景图导入与图片不透明度只在自定义图片模式下出现。</summary>
     public bool IsBackgroundImageMode => Settings.BackgroundMode == FullscreenBackgroundMode.Image;
+
+    public bool IsThemeBackgroundMode => Settings.BackgroundMode == FullscreenBackgroundMode.Theme;
 
     /// <summary>纯色卡片只在纯色模式下出现（不属于该模式的内容一律不弹出来）。</summary>
     public bool IsSolidBackgroundMode => Settings.BackgroundMode == FullscreenBackgroundMode.Solid;
@@ -114,11 +122,16 @@ public partial class FullscreenNotificationSettingsPage : UserControl, INotifyPr
 
     public AnimationStyleOption SelectedAnimationStyleOption
     {
-        get => AnimationStyleOptions.FirstOrDefault(option => option.Value == Settings.AnimationStyle)
-               ?? AnimationStyleOptions[0];
+        get
+        {
+            // 低配模式固定按 Direct 播放，选中项也显示为 Direct，避免"选了打字机却不生效"。
+            var style = IsLowSpecModeActive ? FullscreenAnimationStyle.Direct : Settings.AnimationStyle;
+            return AnimationStyleOptions.FirstOrDefault(option => option.Value == style)
+                   ?? AnimationStyleOptions[0];
+        }
         set
         {
-            if (value is null || Settings.AnimationStyle == value.Value)
+            if (IsLowSpecModeActive || value is null || Settings.AnimationStyle == value.Value)
                 return;
 
             Settings.AnimationStyle = value.Value;
@@ -274,7 +287,10 @@ public partial class FullscreenNotificationSettingsPage : UserControl, INotifyPr
     private void NotifyDerivedSettingsProperties()
     {
         OnPropertyChanged(nameof(IsTypewriterStyle));
+        OnPropertyChanged(nameof(IsLowSpecModeActive));
+        OnPropertyChanged(nameof(SelectedAnimationStyleOption));
         OnPropertyChanged(nameof(IsBackgroundImageMode));
+        OnPropertyChanged(nameof(IsThemeBackgroundMode));
         OnPropertyChanged(nameof(IsSolidBackgroundMode));
         OnPropertyChanged(nameof(IsGradientBackgroundMode));
         OnPropertyChanged(nameof(IsCustomAccentColorVisible));
@@ -345,6 +361,7 @@ public partial class FullscreenNotificationSettingsPage : UserControl, INotifyPr
             case nameof(FullscreenNotificationSettings.BackgroundMode):
                 OnPropertyChanged(nameof(SelectedBackgroundMode));
                 OnPropertyChanged(nameof(IsBackgroundImageMode));
+                OnPropertyChanged(nameof(IsThemeBackgroundMode));
                 OnPropertyChanged(nameof(IsSolidBackgroundMode));
                 OnPropertyChanged(nameof(IsGradientBackgroundMode));
                 break;
@@ -659,13 +676,11 @@ public partial class FullscreenNotificationSettingsPage : UserControl, INotifyPr
 
     private static IReadOnlyList<BackgroundModeOption> BuildBackgroundModeOptions()
     {
-        return
-        [
-            new BackgroundModeOption(FullscreenBackgroundMode.Theme, Text("Follow theme", "O_FullscreenBackground_Theme")),
-            new BackgroundModeOption(FullscreenBackgroundMode.Solid, Text("Solid color", "O_FullscreenBackground_Solid")),
-            new BackgroundModeOption(FullscreenBackgroundMode.Gradient, Text("Gradient", "O_FullscreenBackground_Gradient")),
-            new BackgroundModeOption(FullscreenBackgroundMode.Image, Text("Custom image", "O_FullscreenBackground_Image"))
-        ];
+        return NotificationBackgroundCatalog.FloatingStyles.Select(style =>
+        {
+            var mode = NotificationBackgroundCatalog.ToFullscreenMode(style);
+            return new BackgroundModeOption(mode, Text(mode.ToString(), $"O_FullscreenBackground_{mode}"));
+        }).ToArray();
     }
 
     private static IReadOnlyList<AccentColorModeOption> BuildAccentColorModeOptions()

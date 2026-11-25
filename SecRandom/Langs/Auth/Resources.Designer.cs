@@ -7,7 +7,7 @@ namespace SecRandom.Langs.Auth;
 ///     Texts of the browser page that answers the desktop OAuth loopback redirect. It is not an Avalonia
 ///     surface, so the page renderer reads its copy from here instead of a ViewModel.
 /// </summary>
-public static class Resources
+public static partial class Resources
 {
     private static readonly ResourceManager Manager =
         new("SecRandom.Langs.Auth.Resources", typeof(Resources).Assembly);

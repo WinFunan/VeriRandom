@@ -169,13 +169,6 @@ public static class ControlSettingsLabels
         // 证明留存属于验证页的"本地证明保留期限"，路径挂在 general.proof_retention 下。
         ["general.proof_retention.retention_days"] = R(Verification, "S_LocalProofRetention"),
 
-        // 历史记录组总开关不属于任何一个既有设置页的字段令牌，内联三语比借一个含义不合的资源键清楚。
-        ["general.history_groups.enabled"] = L(
-            "历史记录组", "History record groups", "履歴記録グループ",
-            "允许在主页面把抽取锁定到某个记录组，权重只参考组内记录",
-            "Let a main page lock a draw to one record group so weights only count that group's records",
-            "メイン画面で抽選を記録グループに固定し、重みはそのグループの記録だけを参照する"),
-
         // 悬浮窗位置就是浮窗左上角的屏幕坐标。
         ["float_position.x"] = L(
             "横坐标", "Horizontal position", "横位置",
@@ -241,14 +234,10 @@ public static class ControlSettingsLabels
         ["sentry_telemetry_enabled"] = R(Privacy, "S_SentryTelemetry_Enabled"),
         ["online_status_mode"] = R(Privacy, "S_OnlineStatus_Mode"),
 
-        // ---------------- 通用：备份（本地与云端两套内容选择共用同一批文案）
+        // ---------------- 通用：备份
         ["auto_backup_enabled"] = R(Backup, "S_AutoBackup"),
         ["auto_backup_interval_days"] = R(Backup, "S_AutoBackup_IntervalDays"),
         ["auto_backup_max_count"] = R(Backup, "S_AutoBackup_MaxCount"),
-        ["cloud_device_alias"] = R(Backup, "S_CloudDeviceAlias"),
-        ["cloud_auto_backup_enabled"] = R(Backup, "S_CloudAutoBackup"),
-        ["cloud_auto_backup_interval_days"] = R(Backup, "S_CloudAutoBackup_IntervalDays"),
-        ["cloud_auto_backup_max_count"] = R(Backup, "S_CloudAutoBackup_MaxCount"),
         ["include_config"] = R(Backup, "S_Includes_Config"),
         ["include_list"] = R(Backup, "S_Includes_List"),
         ["include_history"] = R(Backup, "S_Includes_History"),
@@ -437,21 +426,18 @@ public static class ControlSettingsLabels
         ["stick_to_edge"] = R(FloatingWindow, "S_Interaction_StickToEdge"),
         ["stick_to_edge_recover_seconds"] = R(FloatingWindow, "S_Interaction_StickToEdgeRecoverSeconds"),
         ["stick_to_edge_display_style"] = R(FloatingWindow, "S_Interaction_StickToEdgeDisplayStyle"),
+        ["stick_to_edge_display_text"] = R(FloatingWindow, "S_Dock_Text", FloatingWindow, "S_Dock_Text_D"),
+        ["stick_to_edge_display_icon_glyph"] = R(FloatingWindow, "S_Dock_Icon", FloatingWindow, "S_Dock_Icon_D"),
+        ["stick_to_edge_display_icon_image"] = R(FloatingWindow, "S_Dock_Icon", FloatingWindow, "S_Dock_Icon_D"),
         ["docked_window_size"] = R(FloatingWindow, "S_Dock_Size"),
         ["draggable"] = R(FloatingWindow, "S_Interaction_Draggable"),
         ["drag_handle_enabled"] = R(FloatingWindow, "S_Interaction_DragHandle"),
         ["long_press_duration"] = R(FloatingWindow, "S_Interaction_LongPressDuration"),
+        ["enable_quick_draw_long_press"] = R(FloatingWindow, "S_Interaction_QuickDrawLongPress"),
         ["do_not_steal_focus"] = R(FloatingWindow, "S_Interaction_DoNotStealFocus"),
         ["hide_on_foreground"] = R(FloatingWindow, "S_Interaction_HideOnForeground"),
         ["hide_on_foreground_window_titles"] = R(FloatingWindow, "S_Interaction_HideOnForegroundWindowTitles"),
         ["hide_on_foreground_process_names"] = R(FloatingWindow, "S_Interaction_HideOnForegroundProcessNames"),
-        // 自定义文字：内容没有设置页标题可借，故就地三语；开关与字号复用设置页资源。
-        ["enable_floating_window_text"] = R(FloatingWindow, "S_Display_CustomText"),
-        ["floating_window_text"] = L(
-            "悬浮窗自定义文字", "Floating window custom text", "フローティングウィンドウのカスタムテキスト",
-            "显示在悬浮窗上的自定义文字内容", "Custom text shown on the floating window",
-            "フローティングウィンドウに表示するカスタムテキスト"),
-        ["floating_window_text_font_size"] = R(FloatingWindow, "S_Display_CustomTextSize"),
 
         // ---------------- 联动
         ["data_source"] = R(Linkage, "S_External_DataSource"),

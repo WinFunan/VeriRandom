@@ -7,8 +7,6 @@ using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
-using SecRandom.Core.Abstraction;
-using SecRandom.Core.Enums.Configs;
 using SecRandom.Core.Models;
 using SecRandom.Core.Services.Config;
 using SecRandom.Services.ImportExport;
@@ -20,7 +18,6 @@ internal enum SettingsIntegrityRecoveryStatus
 {
     Succeeded,
     NoBackupAvailable,
-    CloudNotSignedIn,
     Failed
 }
 
@@ -30,7 +27,6 @@ internal enum SettingsIntegrityRecoveryStatus
 /// </summary>
 internal sealed record SettingsIntegrityRecoveryResult(
     SettingsIntegrityRecoveryStatus Status,
-    bool FromCloud,
     string? BackupName,
     string? PreRestorePath,
     string? Detail)
@@ -39,22 +35,21 @@ internal sealed record SettingsIntegrityRecoveryResult(
 }
 
 /// <summary>
-///     设置文件防篡改校验发现改动后的自动恢复。按配置的来源顺序找到最近一次包含
-///     <c>config/settings.json</c> 的备份，先把当前文件另存为「恢复前」副本，再用备份内容
+///     设置文件防篡改校验发现改动后的自动恢复。按创建时间从新到旧找到最近一次包含
+///     <c>config/settings.json</c> 的本地备份，先把当前文件另存为「恢复前」副本，再用备份内容
 ///     原子替换，最后重载配置以刷新指纹记录。只处理设置文件本身，名单、历史等其他数据不变；
 ///     任何一步失败都保留原文件，让启动流程回退到安全密码确认闸门。
-///     <para>
-///         恢复只使用本机自己的备份：本地 <c>data/backup</c> 归档，以及本机上传到账号云端的备份。
-///         另一台设备上传的云端备份描述的是那台机器的配置，永远不会被用来自动恢复本机设置文件。
-///     </para>
 /// </summary>
+/// <remarks>
+///     账号云备份已随上游 3.2.0 移除，因此这里只使用本机 <c>data/backup</c> 归档；
+///     不再有云端候选、设备别名或「未登录账号」状态。
+/// </remarks>
 internal sealed class SettingsIntegrityRecoveryService
 {
     internal const string SettingsEntryPath = "config/settings.json";
     private const string PreRestoreDirectoryName = "integrity";
 
     private readonly MainConfigHandler _configHandler;
-    private readonly SecuritySettingsStore _securitySettings;
     private readonly IImportExportService _importExportService;
     private readonly ILogger<SettingsIntegrityRecoveryService> _logger;
     private readonly string? _configFilePath;
@@ -69,7 +64,6 @@ internal sealed class SettingsIntegrityRecoveryService
         string? backupDirectory = null)
     {
         _configHandler = configHandler;
-        _securitySettings = securitySettings;
         _importExportService = importExportService;
         _logger = logger;
         _configFilePath = configFilePath;
@@ -81,23 +75,12 @@ internal sealed class SettingsIntegrityRecoveryService
 
     public async Task<SettingsIntegrityRecoveryResult> TryRecoverAsync(CancellationToken cancellationToken = default)
     {
-        var source = _securitySettings.Data.SettingsIntegrityRestoreSource;
-        var cloudPreferred = source == SettingsIntegrityRestoreSource.CloudThenLocal;
-        SettingsIntegrityRecoveryResult? failure = null;
-
         try
         {
-            foreach (var attempt in ResolveAttemptOrder(source))
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var result = attempt == RecoverySourceKind.Cloud
-                    ? await TryRecoverFromCloudAsync(cancellationToken).ConfigureAwait(false)
-                    : await TryRecoverFromLocalAsync(cancellationToken).ConfigureAwait(false);
-                if (result.Succeeded)
-                    return result;
-
-                failure = PreferredFailure(failure, result, cloudPreferred);
-            }
+            var result = await TryRecoverFromLocalAsync(cancellationToken).ConfigureAwait(false);
+            if (!result.Succeeded)
+                _logger.LogWarning("设置文件自动恢复未完成：状态={Status}，原因={Detail}。", result.Status, result.Detail);
+            return result;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -107,62 +90,9 @@ internal sealed class SettingsIntegrityRecoveryService
         {
             // 启动闸门不能让恢复流程本身的异常冒泡，否则用户既没恢复也没得到确认入口。
             _logger.LogError(exception, "设置文件自动恢复时发生未预期的错误。");
-            return Failed(false, Describe(exception));
+            return Failed(Describe(exception));
         }
-
-        var resolved = failure ?? NoBackup();
-        _logger.LogWarning("设置文件自动恢复未完成：状态={Status}，原因={Detail}。", resolved.Status, resolved.Detail);
-        return resolved;
     }
-
-    /// <summary>
-    ///     来源顺序与设置卡一一对应：仅本地、本地优先云端补全、云端优先本地兜底。
-    /// </summary>
-    private static RecoverySourceKind[] ResolveAttemptOrder(SettingsIntegrityRestoreSource source) =>
-        source switch
-        {
-            SettingsIntegrityRestoreSource.LocalThenCloud => [RecoverySourceKind.Local, RecoverySourceKind.Cloud],
-            SettingsIntegrityRestoreSource.CloudThenLocal => [RecoverySourceKind.Cloud, RecoverySourceKind.Local],
-            _ => [RecoverySourceKind.Local]
-        };
-
-    /// <summary>
-    ///     云端候选只保留本机上传的备份，组内按上传时间从新到旧。设置文件描述的是它所在的那台机器，
-    ///     另一台设备的备份既不是本机的配置，也不能当作本机备份的兜底，所以它永远不会成为候选：
-    ///     本机没有自己的可用备份时宁可不恢复，退回本地备份或安全密码闸门。
-    ///     设备别名为空（主机名无法生成安全别名）时没有本机组，因此没有任何云端候选。
-    /// </summary>
-    internal static IReadOnlyList<CloudBackupDescriptor> OrderCloudCandidates(
-        IEnumerable<CloudBackupDescriptor> backups, string? deviceTag) =>
-        backups.Where(item => item.CanRestore)
-            .Where(item => CloudBackupService.IsOwnBackup(item, deviceTag ?? string.Empty))
-            .OrderByDescending(item => item.CreatedAt ?? DateTimeOffset.MinValue)
-            .ToArray();
-
-    /// <summary>
-    ///     失败信息展示最有用的那条：真实的文件/恢复错误优先于「没有可用备份」，而「未登录账号」
-    ///     只在用户明确选择云端优先时才有意义。
-    /// </summary>
-    private static SettingsIntegrityRecoveryResult PreferredFailure(
-        SettingsIntegrityRecoveryResult? current,
-        SettingsIntegrityRecoveryResult candidate,
-        bool cloudPreferred)
-    {
-        if (current is null)
-            return candidate;
-
-        var currentPriority = FailurePriority(current.Status, cloudPreferred);
-        var candidatePriority = FailurePriority(candidate.Status, cloudPreferred);
-        return candidatePriority > currentPriority ? candidate : current;
-    }
-
-    private static int FailurePriority(SettingsIntegrityRecoveryStatus status, bool cloudPreferred) =>
-        status switch
-        {
-            SettingsIntegrityRecoveryStatus.Failed => 3,
-            SettingsIntegrityRecoveryStatus.CloudNotSignedIn => cloudPreferred ? 2 : 1,
-            _ => 1
-        };
 
     private async Task<SettingsIntegrityRecoveryResult> TryRecoverFromLocalAsync(CancellationToken cancellationToken)
     {
@@ -175,7 +105,7 @@ internal sealed class SettingsIntegrityRecoveryService
         foreach (var file in directory.EnumerateFiles("*.zip").OrderByDescending(file => file.CreationTimeUtc))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!await IsSupportedArchiveAsync(file.FullName, false, cancellationToken).ConfigureAwait(false))
+            if (!await IsSupportedArchiveAsync(file.FullName, cancellationToken).ConfigureAwait(false))
             {
                 lastDetail = file.Name;
                 continue;
@@ -195,94 +125,9 @@ internal sealed class SettingsIntegrityRecoveryService
             }
 
             if (TryCommitRestoredSettings(payload, out var preRestorePath, out var commitError))
-                return Succeeded(false, file.Name, preRestorePath);
+                return Succeeded(file.Name, preRestorePath);
 
-            return Failed(false, commitError);
-        }
-
-        return NoBackup(lastDetail);
-    }
-
-    private async Task<SettingsIntegrityRecoveryResult> TryRecoverFromCloudAsync(CancellationToken cancellationToken)
-    {
-        var cloud = IAppHost.TryGetService<CloudBackupService>();
-        if (cloud is null || !cloud.IsSignedIn)
-            return new SettingsIntegrityRecoveryResult(
-                SettingsIntegrityRecoveryStatus.CloudNotSignedIn, true, null, null, null);
-
-        IReadOnlyList<CloudBackupDescriptor> backups;
-        try
-        {
-            backups = await cloud.ListAsync(cancellationToken).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (Exception exception)
-        {
-            _logger.LogWarning(exception, "列出云端备份失败，尝试其它来源。");
-            return Failed(true, Describe(exception));
-        }
-
-        // 只认本机上传的备份：其他设备的备份是那台机器的配置，本机没有自己的可用备份时宁可不恢复，
-        // 也不能拿别的设备的设置来覆盖本机。
-        var candidates = OrderCloudCandidates(backups, cloud.DeviceTag);
-        if (candidates.Count == 0 && backups.Any(item => item.CanRestore))
-        {
-            _logger.LogWarning("云端没有本机上传的可用备份，其他设备的备份不用于设置文件恢复：云端可用备份={Count}。",
-                backups.Count(item => item.CanRestore));
-        }
-
-        string? lastDetail = null;
-        foreach (var descriptor in candidates)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            string archivePath;
-            try
-            {
-                archivePath = await cloud.DownloadAsync(descriptor, cancellationToken).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception exception)
-            {
-                _logger.LogWarning(exception, "下载云端备份失败：备份={BackupId}。", descriptor.BackupId);
-                lastDetail = Describe(exception);
-                continue;
-            }
-
-            try
-            {
-                if (!await IsSupportedArchiveAsync(archivePath, true, cancellationToken).ConfigureAwait(false))
-                {
-                    lastDetail = descriptor.DisplayName;
-                    continue;
-                }
-
-                if (!TryReadSettingsEntry(archivePath, out var payload, out var readError))
-                {
-                    lastDetail = readError;
-                    continue;
-                }
-
-                if (!IsLoadableSettingsPayload(payload))
-                {
-                    lastDetail = descriptor.DisplayName;
-                    continue;
-                }
-
-                if (TryCommitRestoredSettings(payload, out var preRestorePath, out var commitError))
-                    return Succeeded(true, descriptor.DisplayName, preRestorePath);
-
-                return Failed(true, commitError);
-            }
-            finally
-            {
-                TryDeleteFile(archivePath);
-            }
+            return Failed(commitError);
         }
 
         return NoBackup(lastDetail);
@@ -291,14 +136,12 @@ internal sealed class SettingsIntegrityRecoveryService
     /// <summary>
     ///     备份必须先是受支持的 v3 归档；data/backup 里被替换成任意 ZIP 的文件不会被当作恢复来源。
     /// </summary>
-    private async Task<bool> IsSupportedArchiveAsync(string archivePath, bool cloudArchive,
-        CancellationToken cancellationToken)
+    private async Task<bool> IsSupportedArchiveAsync(string archivePath, CancellationToken cancellationToken)
     {
         try
         {
-            var inspection = cloudArchive
-                ? await _importExportService.InspectCloudBackupAsync(archivePath, cancellationToken).ConfigureAwait(false)
-                : await _importExportService.InspectAllDataAsync(archivePath, cancellationToken).ConfigureAwait(false);
+            var inspection = await _importExportService.InspectAllDataAsync(archivePath, cancellationToken)
+                .ConfigureAwait(false);
             return inspection.IsSupportedV3;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -426,35 +269,15 @@ internal sealed class SettingsIntegrityRecoveryService
         File.Move(temporaryPath, path, overwrite: true);
     }
 
-    private static SettingsIntegrityRecoveryResult Succeeded(bool fromCloud, string backupName,
-        string? preRestorePath) =>
-        new(SettingsIntegrityRecoveryStatus.Succeeded, fromCloud, backupName, preRestorePath, null);
+    private static SettingsIntegrityRecoveryResult Succeeded(string backupName, string? preRestorePath) =>
+        new(SettingsIntegrityRecoveryStatus.Succeeded, backupName, preRestorePath, null);
 
     private static SettingsIntegrityRecoveryResult NoBackup(string? detail = null) =>
-        new(SettingsIntegrityRecoveryStatus.NoBackupAvailable, false, null, null, detail);
+        new(SettingsIntegrityRecoveryStatus.NoBackupAvailable, null, null, detail);
 
-    private static SettingsIntegrityRecoveryResult Failed(bool fromCloud, string? detail) =>
-        new(SettingsIntegrityRecoveryStatus.Failed, fromCloud, null, null, detail);
+    private static SettingsIntegrityRecoveryResult Failed(string? detail) =>
+        new(SettingsIntegrityRecoveryStatus.Failed, null, null, detail);
 
     private static string Describe(Exception exception) =>
         string.IsNullOrWhiteSpace(exception.Message) ? exception.GetType().Name : exception.Message;
-
-    private static void TryDeleteFile(string path)
-    {
-        try
-        {
-            if (File.Exists(path))
-                File.Delete(path);
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            // 缓存文件残留不影响恢复结果。
-        }
-    }
-
-    private enum RecoverySourceKind
-    {
-        Local,
-        Cloud
-    }
 }

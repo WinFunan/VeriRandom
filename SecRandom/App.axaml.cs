@@ -209,7 +209,7 @@ public partial class App : Application
         if (isMobile)
             Utils.ConfigureMobileDataRoot();
         else
-            _desktopDataRootPreparation = Utils.PrepareDesktopDataRoot();
+            _desktopDataRootPreparation = Utils.PrepareDesktopDataRoot(GlobalConstants.IsDevelopment);
 
         // 初始化语言
         var mainConfig = new MainConfigModel();
@@ -941,7 +941,7 @@ public partial class App : Application
                 host.Content = CreateIntegrityRecoveryContent(
                     string.Format(
                         SecurityResources.M_IntegrityRecoverSuccessFormat,
-                        outcome.FromCloud ? SecurityResources.M_IntegritySourceCloud : SecurityResources.M_IntegritySourceLocal,
+                        SecurityResources.M_IntegritySourceLocal,
                         outcome.BackupName ?? SecurityResources.M_IntegrityUnknownValue,
                         outcome.PreRestorePath ?? SecurityResources.M_IntegrityUnknownValue),
                     showProgress: false);
@@ -964,7 +964,6 @@ public partial class App : Application
     private static string DescribeIntegrityRecoveryFailure(SettingsIntegrityRecoveryResult outcome) =>
         outcome.Status switch
         {
-            SettingsIntegrityRecoveryStatus.CloudNotSignedIn => SecurityResources.M_IntegrityNotSignedIn,
             SettingsIntegrityRecoveryStatus.Failed => string.IsNullOrWhiteSpace(outcome.Detail)
                 ? SecurityResources.M_IntegrityBackupInvalid
                 : outcome.Detail!,
@@ -1357,23 +1356,13 @@ public partial class App : Application
                 // 联网总开关：设备本地的一票否决，存在 data/config/privacy，绝不进 settings.json，
                 // 所以导入设置无法重新打开用户已经关掉的 SECTL 联网
                 services.AddSingleton<SectlEgressSwitch>();
-                // SECTL 账号与云备份在桌面和移动端都注册：移动端用自定义 scheme + 系统浏览器完成
-                // 授权（见 MobileAuthRedirectBroker），云备份的归档引擎本来就是平台中立的。
+                // SECTL 账号在桌面和移动端都注册：移动端用自定义 scheme + 系统浏览器完成授权
+                // （见 MobileAuthRedirectBroker）。账号云备份已随上游 3.2.0 移除。
                 services.AddSingleton<SectlTokenStore>();
                 services.AddSingleton<SectlAuthService>();
                 services.AddSingleton<SectlHeartbeatService>();
                 services.AddHostedService(serviceProvider =>
                     serviceProvider.GetRequiredService<SectlHeartbeatService>());
-                services.AddHttpClient("sectl-cloud", client =>
-                {
-                    client.BaseAddress = new Uri("https://appwrite.sectl.cn/");
-                    client.Timeout = TimeSpan.FromSeconds(60);
-                });
-                services.AddSingleton<SectlCloudStorageClient>();
-                services.AddSingleton<CloudBackupService>();
-                services.AddSingleton<CloudAutomaticBackupService>();
-                services.AddHostedService(serviceProvider =>
-                    serviceProvider.GetRequiredService<CloudAutomaticBackupService>());
                 services.AddSingleton<ITelemetrySdkAdapter, SentryTelemetrySdkAdapter>();
                 services.AddSingleton<TelemetryRuntimeService>();
                 services.AddHostedService<OnlineStatusService>();

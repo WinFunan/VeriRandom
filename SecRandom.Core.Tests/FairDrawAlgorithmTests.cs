@@ -9,7 +9,6 @@ using SecRandom.Core.Enums;
 using SecRandom.Core.Enums.Configs;
 using SecRandom.Core.Interfaces;
 using SecRandom.Core.Models;
-using SecRandom.Core.Models.AttachedSettings;
 using SecRandom.Core.Models.Verification;
 using SecRandom.Core.Models.SubConfigs.Picking;
 using SecRandom.Core.Services.Config;
@@ -236,57 +235,6 @@ public sealed class FairDrawAlgorithmTests
     }
 
     [Fact]
-    public void RandomStudentVerification_UsesInternalRuleProfileWhenCandidateWeightsAreOverridden()
-    {
-        var student = new Student { Name = "First", RecordId = Guid.NewGuid() };
-        student.AttachedObjects[Guid.Parse(GlobalConstants.BehindSceneAttachedSettings)] = new BehindSceneAttachedSettings
-        {
-            IsAttachSettingsEnabled = true,
-            Probability = 50
-        };
-        var config = CreateConfig(new FairDrawSettingsConfig());
-        config.RollCallSettings.DrawType = DrawType.Random;
-        config.RollCallSettings.AlgorithmId = "builtin.random";
-        config.RollCallSettings.DrawMode = DrawMode.NoRepeat;
-
-        using var host = CreateHost(config, new TestProfileService(new StudentHistory(), new StudentList { Students = [student] }));
-
-        var input = CreateEngine(host).CreateStudentVerificationInput(1, [student], DrawSettingsType.RollCall);
-
-        Assert.Equal(VerificationAlgorithmProfile.StudentRandomInternalRuleNoRepeat, input.AlgorithmProfile);
-        Assert.Equal(500_000, input.Candidates.Single().WeightMicros);
-    }
-
-    [Fact]
-    public void StudentVerification_CanIgnoreInternalRules()
-    {
-        var student = new Student { Name = "First", RecordId = Guid.NewGuid() };
-        student.AttachedObjects[Guid.Parse(GlobalConstants.BehindSceneAttachedSettings)] = new BehindSceneAttachedSettings
-        {
-            IsAttachSettingsEnabled = true,
-            Probability = 50
-        };
-        var config = CreateConfig(new FairDrawSettingsConfig());
-        config.RollCallSettings.DrawType = DrawType.Random;
-        config.RollCallSettings.AlgorithmId = "builtin.random";
-        config.RollCallSettings.DrawMode = DrawMode.NoRepeat;
-
-        using var host = CreateHost(config, new TestProfileService(new StudentHistory(), new StudentList { Students = [student] }));
-
-        var input = CreateEngine(host).CreateStudentVerificationInput(
-            1,
-            [student],
-            DrawSettingsType.RollCall,
-            courseName: "",
-            includeInternalRules: false);
-
-        Assert.Equal(VerificationAlgorithmProfile.StudentRandomNoRepeat, input.AlgorithmProfile);
-        Assert.Equal(1_000_000, input.Candidates.Single().WeightMicros);
-        using var audit = JsonDocument.Parse(input.AuditPayload);
-        Assert.False(audit.RootElement.GetProperty("internalSettingsApplied").GetBoolean());
-    }
-
-    [Fact]
     public void CountLottery_UsesInventoryPermutationRatherThanPrizeWeights()
     {
         var first = new Prize { Name = "First", RecordId = Guid.NewGuid(), Count = 2, Weight = 100 };
@@ -313,57 +261,162 @@ public sealed class FairDrawAlgorithmTests
     }
 
     [Fact]
-    public void CountLotteryVerification_AuditsZeroProbabilityInternalRules()
+    public void RandomFirst_ZeroesAboveThresholdWeightsWithoutHardGate()
     {
-        var blocked = new Prize { Name = "Blocked", RecordId = Guid.NewGuid(), Count = 1 };
-        blocked.AttachedObjects[Guid.Parse(GlobalConstants.BehindSceneAttachedSettings)] = new BehindSceneAttachedSettings
+        var low = new Student { Name = "Low", RecordId = Guid.NewGuid() };
+        var average = new Student { Name = "Average", RecordId = Guid.NewGuid() };
+        var high = new Student { Name = "High", RecordId = Guid.NewGuid() };
+        var history = new StudentHistory
         {
-            IsAttachSettingsEnabled = true,
-            Probability = 0
+            Students =
+            {
+                [low.RecordId.ToString("D")] = new History { TotalCount = 0 },
+                [average.RecordId.ToString("D")] = new History { TotalCount = 2 },
+                [high.RecordId.ToString("D")] = new History { TotalCount = 4 }
+            }
         };
-        var available = new Prize { Name = "Available", RecordId = Guid.NewGuid(), Count = 1 };
-        var config = CreateConfig(new FairDrawSettingsConfig());
-        config.LotterySettings = new LotterySettingsConfig { DrawType = LotteryDrawType.Count };
+        var config = CreateConfig(new FairDrawSettingsConfig
+        {
+            FairDraw = true,
+            FairDrawGroup = false,
+            FairDrawGender = false,
+            FairDrawTime = false,
+            ColdStartEnabled = false,
+            Mode = FairDrawMode.RandomFirst
+        });
+        var students = new List<Student> { low, average, high };
 
-        using var host = CreateHost(config, new TestProfileService(
-            new StudentHistory(), new StudentList(), new PrizeList { Prizes = [blocked, available] }));
+        using var host = CreateHost(config, new TestProfileService(history, new StudentList { Students = new ObservableCollection<Student>(students) }));
+        var engine = CreateEngine(host);
 
-        var input = CreateEngine(host).CreatePrizeVerificationInput(1, new Dictionary<string, int>());
+        var weights = engine.CalculateStudentWeight(students);
+        Assert.Equal(1.0, weights.Single(candidate => candidate.Candidate == low).Weight, 6);
+        Assert.Equal(0.0, weights.Single(candidate => candidate.Candidate == average).Weight);
+        Assert.Equal(0.0, weights.Single(candidate => candidate.Candidate == high).Weight);
+
+        var input = engine.CreateStudentVerificationInput(1, students, DrawSettingsType.RollCall);
         using var audit = JsonDocument.Parse(input.AuditPayload);
+        var fairness = audit.RootElement.GetProperty("fairness");
 
-        Assert.Equal(VerificationAlgorithmProfile.LotteryCountInternalRule, input.AlgorithmProfile);
-        Assert.True(audit.RootElement.GetProperty("internalSettingsApplied").GetBoolean());
-        Assert.Equal(0, audit.RootElement.GetProperty("internalCandidateCount").GetInt32());
-        Assert.Equal(1, audit.RootElement.GetProperty("internalExcludedCandidateCount").GetInt32());
+        Assert.False(fairness.GetProperty("averageGapProtectionApplied").GetBoolean());
+        Assert.Equal(3, fairness.GetProperty("candidateCountAfterAverageGapProtection").GetInt32());
+
+        // Random-first keeps the whole roster in the verification payload; the ceiling shows up as exact
+        // zero weights instead of a shorter candidate list, which is what "no hard average gate" means.
+        Assert.Equal(3, input.Candidates.Count);
+        Assert.Single(input.Candidates.Where(candidate => candidate.WeightMicros > 0));
+        Assert.Equal(0, input.Candidates.Single(candidate => candidate.RecordId == high.RecordId).WeightMicros);
+        Assert.Equal(0, input.Candidates.Single(candidate => candidate.RecordId == average.RecordId).WeightMicros);
     }
 
     [Fact]
-    public void CountLotteryVerification_CanIgnoreInternalRules()
+    public void RandomFirst_RelaxesThresholdToKeepRequiredCountDrawable()
     {
-        var blocked = new Prize { Name = "Blocked", RecordId = Guid.NewGuid(), Count = 1 };
-        blocked.AttachedObjects[Guid.Parse(GlobalConstants.BehindSceneAttachedSettings)] = new BehindSceneAttachedSettings
+        var zero = new Student { Name = "Zero", RecordId = Guid.NewGuid() };
+        var first = new Student { Name = "First", RecordId = Guid.NewGuid() };
+        var second = new Student { Name = "Second", RecordId = Guid.NewGuid() };
+        var third = new Student { Name = "Third", RecordId = Guid.NewGuid() };
+        var history = new StudentHistory
         {
-            IsAttachSettingsEnabled = true,
-            Probability = 0
+            Students =
+            {
+                [zero.RecordId.ToString("D")] = new History { TotalCount = 0 },
+                [first.RecordId.ToString("D")] = new History { TotalCount = 10 },
+                [second.RecordId.ToString("D")] = new History { TotalCount = 10 },
+                [third.RecordId.ToString("D")] = new History { TotalCount = 10 }
+            }
         };
-        var available = new Prize { Name = "Available", RecordId = Guid.NewGuid(), Count = 1 };
-        var config = CreateConfig(new FairDrawSettingsConfig());
-        config.LotterySettings = new LotterySettingsConfig { DrawType = LotteryDrawType.Count };
+        var config = CreateConfig(new FairDrawSettingsConfig
+        {
+            FairDraw = true,
+            FairDrawGroup = false,
+            FairDrawGender = false,
+            FairDrawTime = false,
+            ColdStartEnabled = false,
+            Mode = FairDrawMode.RandomFirst
+        });
+        var students = new List<Student> { zero, first, second, third };
 
-        using var host = CreateHost(config, new TestProfileService(
-            new StudentHistory(), new StudentList(), new PrizeList { Prizes = [blocked, available] }));
+        using var host = CreateHost(config, new TestProfileService(history, new StudentList { Students = new ObservableCollection<Student>(students) }));
+        var engine = CreateEngine(host);
 
-        var input = CreateEngine(host).CreatePrizeVerificationInput(
-            1,
-            new Dictionary<string, int>(),
-            includeInternalRules: false);
+        var input = engine.CreateStudentVerificationInput(2, students, DrawSettingsType.RollCall);
+        var local = engine.DrawPreparedStudents(2, students, DrawSettingsType.RollCall);
 
-        Assert.Equal(VerificationAlgorithmProfile.LotteryInventoryCount, input.AlgorithmProfile);
-        Assert.Equal(2, input.Candidates.Count);
-        Assert.All(input.Candidates, candidate => Assert.Equal(1_000_000, candidate.WeightMicros));
-        using var audit = JsonDocument.Parse(input.AuditPayload);
-        Assert.False(audit.RootElement.GetProperty("internalSettingsApplied").GetBoolean());
-        Assert.Equal(0, audit.RootElement.GetProperty("internalExcludedCandidateCount").GetInt32());
+        // The minimum is 0, so the ceiling is 2: only the zero-count member is drawable at first. Asking
+        // for two members relaxes the ceiling to 11, which pulls every tied 10-count member back in.
+        Assert.Equal(4, input.Candidates.Count);
+        Assert.True(local.IsSuccess);
+        Assert.Equal(2, local.Result.Count);
+    }
+
+    /// <summary>
+    ///     Both modes run the same tiering formula; the mode only decides which pool it measures and how many
+    ///     candidates must stay drawable. Uniform-first measures the gated pool, random-first measures the whole
+    ///     roster and lets the above-average members fall to exactly zero.
+    /// </summary>
+    [Fact]
+    public void UnifiedWeights_ShareTheSameTierFormulaAcrossModes()
+    {
+        var zero = new Student { Name = "Zero", RecordId = Guid.NewGuid() };
+        var first = new Student { Name = "First", RecordId = Guid.NewGuid() };
+        var second = new Student { Name = "Second", RecordId = Guid.NewGuid() };
+        var third = new Student { Name = "Third", RecordId = Guid.NewGuid() };
+        var history = new StudentHistory
+        {
+            Students =
+            {
+                [zero.RecordId.ToString("D")] = new History { TotalCount = 0 },
+                [first.RecordId.ToString("D")] = new History { TotalCount = 1 },
+                [second.RecordId.ToString("D")] = new History { TotalCount = 2 },
+                [third.RecordId.ToString("D")] = new History { TotalCount = 3 }
+            }
+        };
+        var students = new List<Student> { zero, first, second, third };
+
+        var randomConfig = CreateConfig(new FairDrawSettingsConfig
+        {
+            FairDraw = true,
+            FairDrawGroup = false,
+            FairDrawGender = false,
+            FairDrawTime = false,
+            ColdStartEnabled = false,
+            Mode = FairDrawMode.RandomFirst
+        });
+        using (var randomHost = CreateHost(randomConfig, new TestProfileService(history, new StudentList { Students = new ObservableCollection<Student>(students) })))
+        {
+            var randomEngine = CreateEngine(randomHost);
+            var randomWeights = randomEngine.CalculateStudentWeight(students);
+
+            // While somebody is still at zero the lead cap is one, so only the never-drawn member is drawable.
+            Assert.Equal(1.0, randomWeights.Single(candidate => candidate.Candidate == zero).Weight, 6);
+            Assert.Equal(0.0, randomWeights.Single(candidate => candidate.Candidate == first).Weight);
+            Assert.Equal(0.0, randomWeights.Single(candidate => candidate.Candidate == second).Weight);
+            Assert.Equal(0.0, randomWeights.Single(candidate => candidate.Candidate == third).Weight);
+        }
+
+        var uniformConfig = CreateConfig(new FairDrawSettingsConfig
+        {
+            FairDraw = true,
+            FairDrawGroup = false,
+            FairDrawGender = false,
+            FairDrawTime = false,
+            ColdStartEnabled = false,
+            Mode = FairDrawMode.UniformFirst
+        });
+        using (var uniformHost = CreateHost(uniformConfig, new TestProfileService(history, new StudentList { Students = new ObservableCollection<Student>(students) })))
+        {
+            var uniformEngine = CreateEngine(uniformHost);
+
+            var gated = uniformEngine.CreateStudentVerificationInput(1, students, DrawSettingsType.RollCall);
+            Assert.Equal(2, gated.Candidates.Count);
+            Assert.DoesNotContain(gated.Candidates, candidate => candidate.RecordId == second.RecordId);
+
+            var pool = new List<Student> { zero, first };
+            var uniformWeights = uniformEngine.CalculateStudentWeight(pool);
+            Assert.Equal(0.666667, uniformWeights.Single(candidate => candidate.Candidate == zero).Weight, 6);
+            Assert.Equal(0.333333, uniformWeights.Single(candidate => candidate.Candidate == first).Weight, 6);
+        }
     }
 
     private static MainConfigModel CreateConfig(FairDrawSettingsConfig fairSettings)
@@ -425,27 +478,26 @@ public sealed class FairDrawAlgorithmTests
                 1,
                 students.Students,
                 DrawSettingsType.RollCall,
-                courseName,
-                includeInternalRules: true,
+            courseName,
                 rosterDigest: string.Empty,
                 historyGroup: historyGroup);
             using var audit = JsonDocument.Parse(input.AuditPayload);
             return audit.RootElement.GetProperty("fairness").GetProperty("historyScope").GetString()!;
         }
 
-        // null = 组轴不参与过滤（global/course）；"" 是默认记录组，仍然是一个组范围，因此归入 history-group。
+        // 科目只作为记录元数据；只有记录组会改变权重历史范围。
         Assert.Equal("global", ReadScope(engine, students, string.Empty, null));
-        Assert.Equal("course", ReadScope(engine, students, "数学", null));
+        Assert.Equal("global", ReadScope(engine, students, "数学", null));
         Assert.Equal("history-group", ReadScope(engine, students, string.Empty, "期末抽奖"));
         Assert.Equal("history-group", ReadScope(engine, students, string.Empty, string.Empty));
-        Assert.Equal("course-and-history-group", ReadScope(engine, students, "数学", "期末抽奖"));
+        Assert.Equal("history-group", ReadScope(engine, students, "数学", "期末抽奖"));
 
         // Only the scope name is uploaded: the audit payload must not carry the course or the group the user typed.
         // The check parses the document instead of scanning the raw bytes, because the serializer escapes non-ASCII
         // text and a substring test on the bytes would pass even while the name was uploaded.
         var scoped = engine.CreateStudentVerificationInput(
             1, students.Students, DrawSettingsType.RollCall, "数学",
-            includeInternalRules: true, rosterDigest: string.Empty, historyGroup: "期末抽奖");
+            rosterDigest: string.Empty, historyGroup: "期末抽奖");
         using var scopedAudit = JsonDocument.Parse(scoped.AuditPayload);
         var uploadedText = CollectStrings(scopedAudit.RootElement).ToArray();
         Assert.DoesNotContain(uploadedText, text => text.Contains("期末抽奖", StringComparison.Ordinal));

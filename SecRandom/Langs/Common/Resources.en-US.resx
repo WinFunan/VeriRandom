@@ -271,4 +271,18 @@ Move the entire portable package to a writable location, or adjust the directory
   <data name="MultiInstance_Unreachable" xml:space="preserve">
         <value>Could not open the running SecRandom instance. Find it in the taskbar or the system tray</value>
     </data>
+  <data name="C_QuickPickExit" xml:space="preserve">
+        <value>Cancel</value>
+    </data>
+  <data name="M_DataRootUnavailableTitle" xml:space="preserve">
+    <value>Data directory unavailable</value>
+  </data>
+  <data name="M_DataRootUnavailableContent" xml:space="preserve">
+    <value>SecRandom cannot create or write to its data directory, so it cannot start.
+
+Data directory: {0}
+Error: {1}
+
+Check that directory's permissions, or pass --data-root to use another location.</value>
+  </data>
 </root>

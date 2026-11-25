@@ -11,7 +11,12 @@ using SecRandom.Core.Abstraction;
 using SecRandom.Core.Services;
 using SecRandom.Core.Services.Archive;
 using SecRandom.Core.Services.Config;
+using SecRandom.Core.Services.HistoryStore;
+using SecRandom.Core.Services.Orchestration;
+using SecRandom.Core.Services.Profiles;
+using SecRandom.Core.Models.Orchestration;
 using SecRandom.Shared;
+using SecRandom.Core.Enums;
 
 namespace SecRandom.Core.Tests;
 
@@ -45,7 +50,8 @@ public sealed class DataArchiveServiceTests : IDisposable
         await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
 
         var paths = ReadManifestPaths(destination);
-        Assert.Contains("list/roll_call_list/class.json", paths);
+        Assert.Contains("list/roll_call.srl", paths);
+        Assert.Contains("list/roll_call_list/class.json.migrated", paths);
         Assert.DoesNotContain(paths, path => path.StartsWith("theme", StringComparison.OrdinalIgnoreCase));
     }
 
@@ -93,11 +99,94 @@ public sealed class DataArchiveServiceTests : IDisposable
 
         var paths = ReadManifestPaths(destination);
         Assert.DoesNotContain(paths, path => path.StartsWith("config/security", StringComparison.OrdinalIgnoreCase));
+    }
 
-        // 云备份的上限里同样没有这个目录
-        var cloudRoots = DataArchiveService.ResolveCloudBackupRoots(
-            provider.GetRequiredService<MainConfigHandler>().Data.General.Backup);
-        Assert.DoesNotContain(cloudRoots, root => root.StartsWith("config/security", StringComparison.OrdinalIgnoreCase));
+    [Fact]
+    public async Task ExportAllData_CarriesTheOrchestrationSection()
+    {
+        using var provider = CreateProvider();
+        provider.GetRequiredService<MainConfigHandler>().Save();
+        var profileId = Guid.NewGuid().ToString("N");
+        var store = new OrchestrationStore();
+        store.Save(new OrchestrationProfile { Id = profileId, Name = "测试编排", SourceListName = "class-a", IsActive = true });
+        store.SaveRuntime(new OrchestrationRuntime { ProfileId = profileId, Round = 2 });
+
+        var archive = provider.GetRequiredService<DataArchiveService>();
+        var destination = Path.Combine(_exportDirectory, "all-data-orchestration.zip");
+        await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
+
+        var paths = ReadManifestPaths(destination);
+        Assert.Contains("config/orchestration.sro", paths);
+        Assert.DoesNotContain(paths, path => path.StartsWith("config/orchestration/", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ImportAllData_RestoresTheOrchestrationSection()
+    {
+        using var provider = CreateProvider();
+        provider.GetRequiredService<MainConfigHandler>().Save();
+        var profileId = Guid.NewGuid().ToString("N");
+        var databasePath = OrchestrationStore.DatabasePath();
+        var store = new OrchestrationStore();
+        store.Save(new OrchestrationProfile { Id = profileId, Name = "导入测试", SourceListName = "class-a" });
+
+        var archive = provider.GetRequiredService<DataArchiveService>();
+        var destination = Path.Combine(_exportDirectory, "all-data-orchestration-import.zip");
+        await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
+        StampProducerVersion(destination, TestV3ProducerVersion);
+
+        // 编排段在 config/ 下是唯一按目录提交的根：折叠成 settings.json 会让整段顺序名单在导入时消失。
+        File.Delete(databasePath);
+        await archive.ImportAllDataAsync(destination, TestContext.Current.CancellationToken);
+
+        Assert.True(File.Exists(databasePath));
+        Assert.Equal("导入测试", new OrchestrationStore().Load(profileId)?.Name);
+    }
+
+    [Fact]
+    public async Task ImportAllData_RejectsACorruptOrchestrationFileBeforeTouchingData()
+    {
+        using var provider = CreateProvider();
+        provider.GetRequiredService<MainConfigHandler>().Save();
+        var archive = provider.GetRequiredService<DataArchiveService>();
+        var destination = Path.Combine(_exportDirectory, "all-data-orchestration-corrupt.zip");
+        await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
+        StampProducerVersion(destination, TestV3ProducerVersion);
+        AddArchiveEntry(destination, "config/orchestration/broken.json", Encoding.UTF8.GetBytes("{ broken"));
+
+        await Assert.ThrowsAnyAsync<JsonException>(() =>
+            archive.ImportAllDataAsync(destination, TestContext.Current.CancellationToken));
+        Assert.False(File.Exists(Utils.GetFilePath("config", "orchestration", "broken.json")));
+    }
+
+    [Fact]
+    public async Task ExportAndImportAllData_CarriesCentralRosterDatabases()
+    {
+        using var provider = CreateProvider();
+        provider.GetRequiredService<MainConfigHandler>().Save();
+        var manager = provider.GetRequiredService<SecRandom.Core.Abstraction.Services.IProfileCatalogManager>();
+        Assert.True(manager.CreateStudentList("class-a"));
+        Assert.True(manager.ReplaceStudents("class-a", [new SecRandom.Shared.Models.Profile.Student { Name = "甲" }]));
+        Assert.True(manager.CreatePrizeList("pool-a"));
+        Assert.True(manager.ReplacePrizes("pool-a", [new SecRandom.Shared.Models.Profile.Prize { Name = "书" }]));
+
+        var archive = provider.GetRequiredService<DataArchiveService>();
+        var destination = Path.Combine(_exportDirectory, "central-rosters.zip");
+        await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
+        StampProducerVersion(destination, TestV3ProducerVersion);
+
+        var paths = ReadManifestPaths(destination);
+        Assert.Contains("list/roll_call.srl", paths);
+        Assert.Contains("list/lottery.srl", paths);
+        File.Delete(ProfileRosterPaths.DatabasePath(ProfileRosterKind.RollCall));
+        File.Delete(ProfileRosterPaths.DatabasePath(ProfileRosterKind.Lottery));
+
+        await archive.ImportAllDataAsync(destination, TestContext.Current.CancellationToken);
+
+        Assert.Equal(["class-a"], manager.GetStudentListNames());
+        Assert.Equal(["pool-a"], manager.GetPrizeListNames());
+        Assert.Equal("甲", Assert.Single(manager.LoadStudentList("class-a")!.Students).Name);
+        Assert.Equal("书", Assert.Single(manager.LoadPrizeList("pool-a")!.Prizes).Name);
     }
 
     [Fact]
@@ -115,6 +204,110 @@ public sealed class DataArchiveServiceTests : IDisposable
 
         Assert.True(result.ImportedFiles > 0);
         Assert.False(File.Exists(Utils.GetFilePath("themes", "theme.json")));
+    }
+
+    [Fact]
+    public async Task ExportAndImportAllData_CarriesOpaqueRosterSqliteFilesAndLegacyJsonBackups()
+    {
+        using var provider = CreateProvider();
+        provider.GetRequiredService<MainConfigHandler>().Save();
+        var archive = provider.GetRequiredService<DataArchiveService>();
+
+        var listDirectory = Utils.GetDirectoryPath("list", "roll_call_list");
+        var historyDirectory = Utils.GetDirectoryPath("history", "roll_call_history");
+        Directory.CreateDirectory(listDirectory);
+        Directory.CreateDirectory(historyDirectory);
+
+        var rosterDatabase = Path.Combine(listDirectory, "class.srl");
+        var rosterWal = rosterDatabase + "-wal";
+        var rosterShm = rosterDatabase + "-shm";
+        var legacyRoster = Path.Combine(listDirectory, "legacy.json");
+        var legacyRosterBackup = legacyRoster + ".migrated";
+        var legacyHistory = Path.Combine(historyDirectory, "legacy.json");
+        var legacyHistoryBackup = legacyHistory + ".migrated";
+        var databaseBytes = new byte[] { 0x53, 0x51, 0x4C, 0x69, 0x74, 0x65, 0x00, 0x01 };
+        File.WriteAllBytes(rosterDatabase, databaseBytes);
+        File.WriteAllBytes(rosterWal, [0x01, 0x02, 0x03]);
+        File.WriteAllBytes(rosterShm, [0x04, 0x05]);
+        File.WriteAllText(legacyRoster, "{}");
+        File.WriteAllBytes(legacyRosterBackup, [0xFF, 0x00, 0xFF]);
+        File.WriteAllText(legacyHistory, "{}");
+        File.WriteAllBytes(legacyHistoryBackup, [0xFF, 0x00, 0xFF]);
+
+        var destination = Path.Combine(_exportDirectory, "roster-sqlite-roundtrip.zip");
+        await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
+        StampProducerVersion(destination, TestV3ProducerVersion);
+
+        var paths = ReadManifestPaths(destination);
+        Assert.Contains("list/roll_call_list/class.srl", paths);
+        Assert.Contains("list/roll_call_list/class.srl-wal", paths);
+        Assert.Contains("list/roll_call_list/class.srl-shm", paths);
+        Assert.Contains("list/roll_call_list/legacy.json", paths);
+        Assert.Contains("list/roll_call_list/legacy.json.migrated", paths);
+        Assert.Contains("history/roll_call_history/legacy.json", paths);
+        Assert.Contains("history/roll_call_history/legacy.json.migrated", paths);
+
+        Directory.Delete(listDirectory, recursive: true);
+        Directory.Delete(historyDirectory, recursive: true);
+        await archive.ImportAllDataAsync(destination, TestContext.Current.CancellationToken);
+
+        Assert.Equal(databaseBytes, File.ReadAllBytes(rosterDatabase));
+        Assert.Equal(new byte[] { 0x01, 0x02, 0x03 }, File.ReadAllBytes(rosterWal));
+        Assert.Equal(new byte[] { 0x04, 0x05 }, File.ReadAllBytes(rosterShm));
+        Assert.False(File.Exists(legacyRoster));
+        Assert.True(File.Exists(ProfileRosterPaths.DatabasePath("legacy", ProfileRosterKind.RollCall)));
+        Assert.Equal(new byte[] { 0xFF, 0x00, 0xFF }, File.ReadAllBytes(legacyRosterBackup));
+        Assert.False(File.Exists(legacyHistory));
+        Assert.True(File.Exists(ProfileHistoryPaths.DatabasePath("legacy", HistoryGroupKind.RollCall)));
+        Assert.Equal(new byte[] { 0xFF, 0x00, 0xFF }, File.ReadAllBytes(legacyHistoryBackup));
+    }
+
+    [Fact]
+    public async Task ImportAllData_ValidatesLegacyJsonButTreatsSqliteAndMigratedBackupsAsOpaque()
+    {
+        using var provider = CreateProvider();
+        provider.GetRequiredService<MainConfigHandler>().Save();
+        var archive = provider.GetRequiredService<DataArchiveService>();
+        var destination = Path.Combine(_exportDirectory, "opaque-roster-files.zip");
+        await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
+        StampProducerVersion(destination, TestV3ProducerVersion);
+        AddArchiveEntry(destination, "list/roll_call_list/opaque.srl", [0x00, 0xFF, 0x01]);
+        AddArchiveEntry(destination, "list/roll_call_list/opaque.srl-wal", [0x02, 0x03]);
+        AddArchiveEntry(destination, "list/roll_call_list/opaque.srl-shm", [0x04, 0x05]);
+        AddArchiveEntry(destination, "list/roll_call_list/opaque.json.migrated", [0xFF, 0x00, 0xFF]);
+
+        var result = await archive.ImportAllDataAsync(destination, TestContext.Current.CancellationToken);
+
+        Assert.True(result.ImportedFiles > 0);
+        Assert.Equal(new byte[] { 0x00, 0xFF, 0x01 },
+            File.ReadAllBytes(Utils.GetFilePath("list", "roll_call_list", "opaque.srl")));
+        Assert.Equal(new byte[] { 0xFF, 0x00, 0xFF },
+            File.ReadAllBytes(Utils.GetFilePath("list", "roll_call_list", "opaque.json.migrated")));
+    }
+
+    [Fact]
+    public async Task ImportAllData_RejectsMalformedLegacyJsonBeforeReplacingRosterData()
+    {
+        using var provider = CreateProvider();
+        provider.GetRequiredService<MainConfigHandler>().Save();
+        var existing = Utils.GetFilePath("list", "roll_call_list", "keep.json");
+        File.WriteAllText(existing, "{}");
+
+        var archive = provider.GetRequiredService<DataArchiveService>();
+        var destination = Path.Combine(_exportDirectory, "malformed-legacy-roster.zip");
+        await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
+        StampProducerVersion(destination, TestV3ProducerVersion);
+        var migratedBackup = existing + ".migrated";
+        var databasePath = ProfileRosterPaths.DatabasePath(ProfileRosterKind.RollCall);
+        var databaseBefore = File.ReadAllBytes(databasePath);
+        AddArchiveEntry(destination, "list/roll_call_list/broken.json", Encoding.UTF8.GetBytes("{ broken"));
+
+        await Assert.ThrowsAnyAsync<JsonException>(
+            () => archive.ImportAllDataAsync(destination, TestContext.Current.CancellationToken));
+
+        Assert.Equal("{}", File.ReadAllText(migratedBackup));
+        Assert.Equal(databaseBefore, File.ReadAllBytes(databasePath));
+        Assert.False(File.Exists(Utils.GetFilePath("list", "roll_call_list", "broken.json")));
     }
 
     [Fact]
@@ -142,7 +335,8 @@ public sealed class DataArchiveServiceTests : IDisposable
             Assert.Equal(ArchiveKind.AllData.ToString(), manifest.Kind);
             Assert.Equal(GlobalConstants.Version, manifest.ProducerVersion);
             Assert.Contains(manifest.Files, file => file.Path == "config/settings.json");
-            Assert.Contains(manifest.Files, file => file.Path == "list/roll_call_list/class.json");
+            Assert.Contains(manifest.Files, file => file.Path == "list/roll_call.srl");
+            Assert.Contains(manifest.Files, file => file.Path == "list/roll_call_list/class.json.migrated");
             Assert.Contains(manifest.Files, file => file.Path.StartsWith("history/roll_call_history/", StringComparison.Ordinal));
 
             var dataEntries = zip.Entries.Where(entry => !string.IsNullOrEmpty(entry.Name) && entry.FullName != "manifest.json").ToList();
@@ -178,7 +372,7 @@ public sealed class DataArchiveServiceTests : IDisposable
 
         RewriteArchive(destination, (name, bytes) =>
         {
-            if (name != "list/roll_call_list/class.json")
+            if (name != "list/roll_call.srl")
                 return bytes;
             var tampered = (byte[])bytes.Clone();
             tampered[0] ^= 0xFF;
@@ -278,23 +472,29 @@ public sealed class DataArchiveServiceTests : IDisposable
         var config = provider.GetRequiredService<MainConfigHandler>();
         var exportedInterval = config.Data.General.Backup.AutoBackupIntervalDays;
         config.Save();
-        var listPath = Utils.GetFilePath("list", "roll_call_list", "class.json");
-        File.WriteAllText(listPath, "{}");
+        var catalog = provider.GetRequiredService<SecRandom.Core.Abstraction.Services.IProfileCatalogManager>();
+        Assert.True(catalog.CreateStudentList("class"));
+        catalog.SetDefaultStudentList("class");
+        var profile = provider.GetRequiredService<SecRandom.Core.Abstraction.Services.IProfileService>();
+        profile.LoadStudentProfile("class", saveCurrent: false);
+        Assert.True(catalog.ReplaceStudents("class", [new SecRandom.Shared.Models.Profile.Student { Name = "原名单" }]));
 
         var archive = provider.GetRequiredService<DataArchiveService>();
         var destination = Path.Combine(_exportDirectory, "restore.zip");
         await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
         StampProducerVersion(destination, TestV3ProducerVersion);
+        var listPath = ProfileRosterPaths.DatabasePath(ProfileRosterKind.RollCall);
         // 导出即归档内容的真实来源（导出前服务会先落盘当前状态），以其为恢复基准。
-        var exportedListContent = File.ReadAllText(listPath);
+        var exportedListContent = File.ReadAllBytes(listPath);
 
-        File.WriteAllText(listPath, "{\"changed\":true}");
+        Assert.True(catalog.ReplaceStudents("class", [new SecRandom.Shared.Models.Profile.Student { Name = "改动后" }]));
         config.Data.General.Backup.AutoBackupIntervalDays = exportedInterval + 3;
         config.Save();
 
         var result = await archive.ImportAllDataAsync(destination, TestContext.Current.CancellationToken);
 
-        Assert.Equal(exportedListContent, File.ReadAllText(listPath));
+        Assert.Equal(exportedListContent, File.ReadAllBytes(listPath));
+        Assert.Equal("原名单", Assert.Single(catalog.LoadStudentList("class")!.Students).Name);
         Assert.Equal(exportedInterval, config.Data.General.Backup.AutoBackupIntervalDays);
         Assert.True(result.ImportedFiles > 0);
         Assert.False(string.IsNullOrEmpty(result.SnapshotPath));
@@ -386,16 +586,16 @@ public sealed class DataArchiveServiceTests : IDisposable
         var settingsPath = config.Data.ConfigFilePath;
         var settingsBefore = File.ReadAllText(settingsPath);
         var profile = provider.GetRequiredService<SecRandom.Core.Abstraction.Services.IProfileService>();
-        var studentName = profile.StudentListConfig!.Name;
-        var prizeName = profile.PrizeListConfig!.Name;
+        var studentName = profile.StudentListConfig?.Name;
+        var prizeName = profile.PrizeListConfig?.Name;
 
         await Assert.ThrowsAsync<InvalidDataException>(() => zip
             ? archive.ImportAllDataAsync(source, TestContext.Current.CancellationToken)
             : archive.ImportSettingsAsync(source, TestContext.Current.CancellationToken));
 
         Assert.Equal(settingsBefore, File.ReadAllText(settingsPath));
-        Assert.Equal(studentName, profile.StudentListConfig.Name);
-        Assert.Equal(prizeName, profile.PrizeListConfig.Name);
+        Assert.Equal(studentName, profile.StudentListConfig?.Name);
+        Assert.Equal(prizeName, profile.PrizeListConfig?.Name);
         Assert.Equal(0, hooks.SettingsCalls);
         Assert.Equal(0, hooks.AllDataCalls);
         var backup = Path.Combine(_dataRoot, "backup");
@@ -509,182 +709,21 @@ public sealed class DataArchiveServiceTests : IDisposable
     }
 
     [Fact]
-    public async Task ExportCloudBackup_ExcludesDeviceIdentityVoiceCacheLogsAndPlugins()
-    {
-        using var provider = CreateProvider();
-        var config = provider.GetRequiredService<MainConfigHandler>();
-        config.Data.General.Backup.CloudIncludeAudio = true;
-        // The local selection may include logs, audio, and configuration with the device identity;
-        // none of those may leak into a cloud archive.
-        config.Data.General.Backup.IncludeLogs = true;
-        config.Data.General.Backup.IncludeAudio = true;
-        config.Data.General.Backup.IncludeConfig = true;
-        config.Save();
-        File.WriteAllText(Utils.GetFilePath("config", "device-uuid.json"), "{\"device_uuid\":\"device-1\"}");
-        File.WriteAllText(Utils.GetFilePath("list", "roll_call_list", "class.json"), "{}");
-        File.WriteAllText(Utils.GetFilePath("history", "roll_call_history", "class.json"), "{}");
-        File.WriteAllText(Utils.GetFilePath("audio", "music", "track.mp3"), "music");
-        File.WriteAllText(Utils.GetFilePath("audio", "voice", "cache.mp3"), "voice-cache");
-        File.WriteAllText(Utils.GetFilePath("logs", "app.log"), "log");
-
-        var archive = provider.GetRequiredService<DataArchiveService>();
-        var destination = Path.Combine(_exportDirectory, "cloud.zip");
-        await archive.ExportCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-
-        var paths = ReadManifestPaths(destination);
-        Assert.Equal(ArchiveKind.CloudBackup, ReadManifestKind(destination));
-        Assert.Contains("config/settings.json", paths);
-        Assert.Contains("list/roll_call_list/class.json", paths);
-        Assert.Contains(paths, path => path.StartsWith("history/roll_call_history/", StringComparison.Ordinal));
-        Assert.Contains("audio/music/track.mp3", paths);
-        Assert.DoesNotContain("config/device-uuid.json", paths);
-        Assert.DoesNotContain("audio/voice/cache.mp3", paths);
-        Assert.DoesNotContain("logs/app.log", paths);
-        Assert.DoesNotContain(paths, path => path.StartsWith("plugins", StringComparison.OrdinalIgnoreCase));
-
-        StampProducerVersion(destination, TestV3ProducerVersion);
-        var inspection = await archive.InspectCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-        Assert.True(inspection.IsSupportedV3);
-        Assert.Equal(ArchiveKind.CloudBackup, inspection.Kind);
-    }
-
-    [Fact]
-    public async Task ExportCloudBackup_FollowsTheCloudContentSelection()
-    {
-        using var provider = CreateProvider();
-        var config = provider.GetRequiredService<MainConfigHandler>();
-        // The cloud selection is independent: keep settings only, and a checked log option still
-        // never reaches the cloud.
-        config.Data.General.Backup.CloudIncludeConfig = true;
-        config.Data.General.Backup.CloudIncludeList = false;
-        config.Data.General.Backup.CloudIncludeHistory = false;
-        config.Data.General.Backup.CloudIncludeAudio = false;
-        config.Data.General.Backup.CloudIncludeCses = false;
-        config.Data.General.Backup.CloudIncludeImages = false;
-        config.Data.General.Backup.IncludeLogs = true;
-        config.Save();
-        File.WriteAllText(Utils.GetFilePath("list", "roll_call_list", "class.json"), "{}");
-        File.WriteAllText(Utils.GetFilePath("proofs", "draw.srproof.json"), "{}");
-        File.WriteAllText(Utils.GetFilePath("theme", "theme.json"), "{}");
-        File.WriteAllText(Utils.GetFilePath("logs", "app.log"), "log");
-
-        var archive = provider.GetRequiredService<DataArchiveService>();
-        var destination = Path.Combine(_exportDirectory, "cloud-selection.zip");
-        await archive.ExportCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-
-        var paths = ReadManifestPaths(destination);
-        Assert.Contains("config/settings.json", paths);
-        Assert.DoesNotContain("list/roll_call_list/class.json", paths);
-        Assert.DoesNotContain("proofs/draw.srproof.json", paths);
-        Assert.DoesNotContain("theme/theme.json", paths);
-        Assert.DoesNotContain("logs/app.log", paths);
-
-        var roots = archive.GetCloudBackupRoots();
-        Assert.Contains("config/settings.json", roots);
-        Assert.DoesNotContain("list", roots);
-        Assert.DoesNotContain("proofs", roots);
-        Assert.DoesNotContain("themes", roots);
-        Assert.DoesNotContain("logs", roots);
-        Assert.DoesNotContain("config/device-uuid.json", roots);
-    }
-
-    [Fact]
-    public async Task CloudBackupCarriesProofsOnlyWhenTheSelectionAsksForThem()
-    {
-        using var provider = CreateProvider();
-        var config = provider.GetRequiredService<MainConfigHandler>();
-        config.Data.General.Backup.CloudIncludeConfig = false;
-        config.Data.General.Backup.CloudIncludeList = false;
-        config.Data.General.Backup.CloudIncludeHistory = false;
-        config.Data.General.Backup.CloudIncludeCses = false;
-        config.Data.General.Backup.CloudIncludeProofs = true;
-        config.Save();
-        File.WriteAllText(Utils.GetFilePath("proofs", "draw.srproof.json"), "{}");
-
-        var archive = provider.GetRequiredService<DataArchiveService>();
-        Assert.Contains("proofs", archive.GetCloudBackupRoots());
-
-        var destination = Path.Combine(_exportDirectory, "cloud-proofs.zip");
-        await archive.ExportCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-
-        Assert.Contains("proofs/draw.srproof.json", ReadManifestPaths(destination));
-    }
-
-    [Fact]
-    public async Task InspectCloudBackup_RejectsArchivesOfOtherKinds()
+    public async Task ImportArchive_RejectsLegacyCloudBackupArchives()
     {
         using var provider = CreateProvider();
         provider.GetRequiredService<MainConfigHandler>().Save();
         var archive = provider.GetRequiredService<DataArchiveService>();
-        var destination = Path.Combine(_exportDirectory, "all-data.zip");
+        var destination = Path.Combine(_exportDirectory, "legacy-cloud-backup.zip");
         await archive.ExportAllDataAsync(destination, TestContext.Current.CancellationToken);
         StampProducerVersion(destination, TestV3ProducerVersion);
-
-        var inspection = await archive.InspectCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-
-        Assert.False(inspection.IsSupportedV3);
-        Assert.Contains(inspection.Warnings, warning => warning.Contains("云端备份"));
+        StampManifestKind(destination, ArchiveKind.CloudBackup);
 
         var exception = await Assert.ThrowsAsync<InvalidDataException>(
-            () => archive.ImportCloudBackupAsync(destination, TestContext.Current.CancellationToken));
-        Assert.Contains("云端备份", exception.Message);
+            () => archive.ImportAllDataAsync(destination, TestContext.Current.CancellationToken));
+
+        Assert.Contains("云端备份已停止支持", exception.Message);
     }
-
-    [Fact]
-    public async Task ImportCloudBackup_RestoresDataAndKeepsDeviceIdentity()
-    {
-        var hooks = new RecordingHooks();
-        using var provider = CreateProvider(hooks);
-        var config = provider.GetRequiredService<MainConfigHandler>();
-        var exportedInterval = config.Data.General.Backup.AutoBackupIntervalDays;
-        config.Save();
-        var listPath = Utils.GetFilePath("list", "roll_call_list", "class.json");
-        File.WriteAllText(listPath, "{}");
-
-        var archive = provider.GetRequiredService<DataArchiveService>();
-        var destination = Path.Combine(_exportDirectory, "cloud-restore.zip");
-        await archive.ExportCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-        StampProducerVersion(destination, TestV3ProducerVersion);
-        var exportedListContent = File.ReadAllText(listPath);
-
-        var identity = Utils.GetFilePath("config", "device-uuid.json");
-        File.WriteAllText(identity, "{\"device_uuid\":\"local-device\"}");
-        File.WriteAllText(listPath, "{\"changed\":true}");
-        config.Data.General.Backup.AutoBackupIntervalDays = exportedInterval + 3;
-        config.Save();
-
-        var result = await archive.ImportCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-
-        Assert.Equal(exportedListContent, File.ReadAllText(listPath));
-        Assert.Equal(exportedInterval, config.Data.General.Backup.AutoBackupIntervalDays);
-        Assert.Equal("{\"device_uuid\":\"local-device\"}", File.ReadAllText(identity));
-        Assert.True(result.ImportedFiles > 0);
-        Assert.Contains("pre_import_all_data", Path.GetFileName(result.SnapshotPath));
-        Assert.Equal(1, hooks.AllDataCalls);
-    }
-
-    [Fact]
-    public async Task ImportCloudBackup_NeverCommitsACraftedDeviceIdentityEntry()
-    {
-        using var provider = CreateProvider();
-        provider.GetRequiredService<MainConfigHandler>().Save();
-        var archive = provider.GetRequiredService<DataArchiveService>();
-        var destination = Path.Combine(_exportDirectory, "cloud-identity.zip");
-        await archive.ExportCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-        StampProducerVersion(destination, TestV3ProducerVersion);
-
-        var identity = Utils.GetFilePath("config", "device-uuid.json");
-        File.WriteAllText(identity, "{\"device_uuid\":\"local-device\"}");
-        AddArchiveEntry(destination, "config/device-uuid.json", Encoding.UTF8.GetBytes("{\"device_uuid\":\"other-device\"}"));
-
-        var inspection = await archive.InspectCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-        Assert.Contains("config/device-uuid.json", inspection.Roots);
-
-        await archive.ImportCloudBackupAsync(destination, TestContext.Current.CancellationToken);
-
-        Assert.Equal("{\"device_uuid\":\"local-device\"}", File.ReadAllText(identity));
-    }
-
     public void Dispose()
     {
         ResetDataRootForTests();
@@ -884,6 +923,18 @@ public sealed class DataArchiveServiceTests : IDisposable
         var envelope = JsonNode.Parse(File.ReadAllText(path))!;
         envelope["producer_version"] = producerVersion;
         File.WriteAllText(path, envelope.ToJsonString());
+    }
+
+    private static void StampManifestKind(string path, ArchiveKind kind)
+    {
+        RewriteArchive(path, (name, bytes) =>
+        {
+            if (name != "manifest.json")
+                return bytes;
+            var node = JsonNode.Parse(Encoding.UTF8.GetString(bytes).TrimStart('﻿'))!;
+            node["kind"] = kind.ToString();
+            return Encoding.UTF8.GetBytes(node.ToJsonString());
+        });
     }
 
     private static string ReadEntryText(ZipArchiveEntry entry)

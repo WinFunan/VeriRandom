@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
 using System.ComponentModel;
@@ -6,12 +8,19 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media;
+using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using SecRandom.Core.Abstraction;
 using SecRandom.Core.Behaviors;
 using SecRandom.Core.Abstraction.Services.Presentation;
+using SecRandom.Core.Enums.Configs;
+using SecRandom.Core.Helpers;
 using SecRandom.Core.Models.SubConfigs;
+using SecRandom.Core.Services.Presentation;
 using SecRandom.Helpers;
+using SecRandom.Shared;
 using SecRandom.ViewModels.MainPages;
 using CommonResources = SecRandom.Langs.Common.Resources;
 
@@ -23,22 +32,29 @@ public partial class QuickDrawPage : UserControl
     private int _autoCloseRevision;
     private CancellationTokenSource? _autoCloseCts;
     private readonly ItemsControl? _resultPresenter;
-    private IPointer? _dragPointer;
-    private PixelPoint _dragStartScreenPoint;
-    private PixelPoint _dragStartWindowPosition;
     private CancellationTokenSource? _clickSequenceCts;
     private int _clickCount;
     private int _remainingAutoCloseSeconds;
+    private Bitmap? _notificationBackgroundBitmap;
+    private string? _loadedBackgroundImage;
+    private Window? _notificationWindow;
+
+    /// <summary>本次自动关闭是否走四周描边；描边创建失败时回退到原有的文字倒计时。</summary>
+    private bool _usesEdgeCountdown;
 
     public QuickDrawPage()
     {
         ViewModel = IAppHost.GetService<QuickDrawPageViewModel>();
         DataContext = ViewModel;
         InitializeComponent();
+        DrawBlockedNoticePopup.PlacementTarget = RootBorder;
         _resultPresenter = this.FindControl<ItemsControl>("ResultPresenter");
         ViewModel.PropertyChanged += ViewModel_OnPropertyChanged;
         ViewModel.Config.EffectiveFloatingWindowSettings.PropertyChanged += FloatingWindowSettings_OnPropertyChanged;
+        ViewModel.Config.NotificationSettings.Default.PropertyChanged += NotificationSettings_OnPropertyChanged;
         UpdateFloatingWindowOpacity();
+        ApplyNotificationTheme(ViewModel.NotificationTheme);
+        Loaded += OnLoaded;
         Unloaded += OnUnloaded;
     }
 
@@ -49,6 +65,16 @@ public partial class QuickDrawPage : UserControl
     /// 事件本身不含尺寸：窗口尺寸由宿主读取，避免页面耦合窗口实现。
     /// </summary>
     public event EventHandler? ResultLayoutChanged;
+
+    private void OnLoaded(object? sender, RoutedEventArgs e)
+    {
+        if (TopLevel.GetTopLevel(this) is not Window window
+            || ReferenceEquals(_notificationWindow, window))
+            return;
+
+        _notificationWindow = window;
+        ApplyNotificationTheme(ViewModel.NotificationTheme);
+    }
 
     public void StartDraw()
     {
@@ -63,6 +89,14 @@ public partial class QuickDrawPage : UserControl
         CancelClickSequence();
         ViewModel.PropertyChanged -= ViewModel_OnPropertyChanged;
         ViewModel.Config.EffectiveFloatingWindowSettings.PropertyChanged -= FloatingWindowSettings_OnPropertyChanged;
+        ViewModel.Config.NotificationSettings.Default.PropertyChanged -= NotificationSettings_OnPropertyChanged;
+        if (_notificationWindow is not null)
+        {
+            _notificationWindow = null;
+        }
+        NotificationBackgroundBorder.Background = null;
+        _notificationBackgroundBitmap?.Dispose();
+        _notificationBackgroundBitmap = null;
     }
 
     private void FloatingWindowSettings_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -73,38 +107,170 @@ public partial class QuickDrawPage : UserControl
 
     private void UpdateFloatingWindowOpacity()
     {
-        RootBorder.Opacity = System.Math.Clamp(
+        var opacity = System.Math.Clamp(
             ViewModel.NotificationOpacity ?? ViewModel.Config.EffectiveFloatingWindowSettings.FloatingWindowOpacity,
             20,
             100) / 100.0;
+        RootBorder.Opacity = opacity;
+        NotificationBackgroundBorder.Opacity = opacity * Math.Clamp(
+            ViewModel.Config.NotificationSettings.Default.BackgroundOpacity, 0, 100) / 100.0;
+    }
+
+    private void NotificationSettings_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        ApplyNotificationTheme(ViewModel.NotificationTheme);
+    }
+
+    /// <summary>
+    ///     把通知窗口的 Fluent 画笔替换成按桌面亮度算出的自适应配色；null 表示恢复应用主题。
+    /// </summary>
+    /// <remarks>
+    ///     写入的是 <see cref="RootBorder" /> 自己的资源字典。DynamicResource 从控件自身开始向上查找，
+    ///     所以卡片里所有模板（结果项、头像占位、状态文字）会一起换色，而页面上层
+    ///     <c>QuickDrawAvatarTemplate</c> 之类的模板资源不受影响；传 null 时清空该字典即可落回主题。
+    /// </remarks>
+    public void ApplyNotificationTheme(AdaptiveTheme? theme)
+    {
+        if (RootBorder is null)
+            return;
+
+        var settings = ViewModel.Config.NotificationSettings.Default;
+        var hasImage = TryLoadNotificationBackgroundImage(settings.BackgroundStyle == WindowBackgroundStyle.Image);
+        var appPalette = AdaptiveBackdropResolver.FromAppTheme(
+            Application.Current?.ActualThemeVariant == ThemeVariant.Dark);
+        var palette = settings.BackgroundStyle == WindowBackgroundStyle.Theme ? appPalette : theme ?? appPalette;
+        var brush = NotificationBackgroundBrushes.Create(settings, NotificationBackgroundBrushes.ResolveThemeSurfaceColor(ActualThemeVariant));
+        if (settings.BackgroundStyle is WindowBackgroundStyle.Solid or WindowBackgroundStyle.Gradient)
+        {
+            static double Luminance(Color color) => (0.2126 * color.R + 0.7152 * color.G + 0.0722 * color.B) / 255;
+            var luminance = settings.BackgroundStyle == WindowBackgroundStyle.Solid
+                ? Luminance(settings.BackgroundColor)
+                : (Luminance(settings.BackgroundGradientStart) + Luminance(settings.BackgroundGradientEnd)) / 2;
+            palette = AdaptiveBackdropResolver.FromAppTheme(luminance < 0.55);
+        }
+
+        RootBorder.Margin = new Thickness(6);
+        CountdownRing.Margin = new Thickness(6);
+        RootBorder.Background = hasImage ? CreateImageOverlayBrush()
+            : settings.BackgroundStyle == WindowBackgroundStyle.Image ? new SolidColorBrush(palette.Surface) : brush;
+        RootBorder.BorderBrush = new SolidColorBrush(palette.Stroke);
+        RootBorder.Resources = hasImage ? CreateNotificationImageResources() : new ResourceDictionary
+        {
+            ["SolidBackgroundFillColorBaseBrush"] = brush,
+            ["ControlElevationBorderBrush"] = new SolidColorBrush(palette.Stroke),
+            ["TextFillColorPrimaryBrush"] = new SolidColorBrush(palette.Foreground),
+            ["TextFillColorSecondaryBrush"] = new SolidColorBrush(palette.SecondaryForeground),
+            ["TextFillColorTertiaryBrush"] = new SolidColorBrush(palette.SecondaryForeground),
+            ["CardBackgroundFillColorDefaultBrush"] = new SolidColorBrush(palette.CardSurface),
+            ["ControlFillColorSecondaryBrush"] = new SolidColorBrush(palette.AvatarSurface)
+        };
+
+        SetNotificationTextBrushes(hasImage ? Colors.White : palette.Foreground,
+            hasImage ? Color.FromArgb(0xCC, 255, 255, 255) : palette.SecondaryForeground);
+        ApplyCardInk(palette, hasImage);
+        UpdateFloatingWindowOpacity();
+    }
+
+    private static SolidColorBrush CreateImageOverlayBrush()
+        => new(Color.FromArgb(0x99, 0, 0, 0));
+
+    private static ResourceDictionary CreateNotificationImageResources()
+    {
+        var white = new SolidColorBrush(Colors.White);
+        var secondary = new SolidColorBrush(Color.FromArgb(0xCC, 255, 255, 255));
+        var darkCard = new SolidColorBrush(Color.FromArgb(0xAA, 0, 0, 0));
+        var darkAvatar = new SolidColorBrush(Color.FromArgb(0xBB, 0, 0, 0));
+        return new ResourceDictionary
+        {
+            ["SolidBackgroundFillColorBaseBrush"] = darkCard,
+            ["ControlElevationBorderBrush"] = secondary,
+            ["TextFillColorPrimaryBrush"] = white,
+            ["TextFillColorSecondaryBrush"] = secondary,
+            ["TextFillColorTertiaryBrush"] = secondary,
+            ["CardBackgroundFillColorDefaultBrush"] = darkCard,
+            ["ControlFillColorSecondaryBrush"] = darkAvatar
+        };
+    }
+
+    private void SetNotificationTextBrushes(Color foreground, Color secondary)
+    {
+        StatusTextBlock.Foreground = new SolidColorBrush(foreground);
+        AutoCloseHintTextBlock.Foreground = new SolidColorBrush(secondary);
+        HistoryGroupHintTextBlock.Foreground = new SolidColorBrush(secondary);
+        HistoryGroupMissingHintTextBlock.Foreground = new SolidColorBrush(secondary);
+    }
+
+    private bool TryLoadNotificationBackgroundImage(bool allowBackgroundImage)
+    {
+        var fileName = allowBackgroundImage
+            ? ViewModel.Config.NotificationSettings.Default.BackgroundImage
+            : string.Empty;
+        if (_loadedBackgroundImage == fileName
+            && (_notificationBackgroundBitmap is not null || string.IsNullOrWhiteSpace(fileName)))
+            return _notificationBackgroundBitmap is not null;
+        _loadedBackgroundImage = fileName;
+        Bitmap? bitmap = null;
+        if (!string.IsNullOrWhiteSpace(fileName))
+        {
+            try
+            {
+                var path = ResolveNotificationBackgroundPath(fileName);
+                if (path is not null && File.Exists(path))
+                {
+                    using var stream = SharedFileReader.OpenRead(path);
+                    bitmap = new Bitmap(stream);
+                }
+            }
+            catch
+            {
+                bitmap = null;
+            }
+        }
+
+        var previous = _notificationBackgroundBitmap;
+        _notificationBackgroundBitmap = bitmap;
+        NotificationBackgroundBorder.Background = bitmap is null ? null
+            : new ImageBrush(bitmap) { Stretch = Stretch.UniformToFill };
+        NotificationBackgroundBorder.IsVisible = bitmap is not null;
+        UpdateFloatingWindowOpacity();
+        previous?.Dispose();
+        return bitmap is not null;
+    }
+
+    private static string? ResolveNotificationBackgroundPath(string fileName)
+    {
+        var directory = Path.GetFullPath(Path.Combine(Utils.DataRoot, "images", "notification"));
+        var path = Path.GetFullPath(Path.Combine(directory, fileName.Trim()));
+        return path.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            ? path
+            : null;
+    }
+
+    /// <summary>
+    ///     把"通知卡片现在这层底有多亮"换算成黑/白文字色，并推给结果项。
+    /// </summary>
+    /// <remarks>
+    ///     <paramref name="adaptive" /> 非 null 时直接用它的前景色，两者本来就是同一个判据。
+    ///     为 null（自适应关闭、低配回退、采样失败）时卡片回到应用主题底色，此时按应用主题的
+    ///     明暗取黑/白——绝不能再让结果项沿用强调色当文字色，那正是浅色桌面上"看不清"的来源。
+    /// </remarks>
+    private void ApplyCardInk(AdaptiveTheme? adaptive, bool customImage)
+    {
+        var isDarkTheme = Application.Current?.ActualThemeVariant == ThemeVariant.Dark;
+        var ink = customImage
+                  ? Colors.White
+                  : adaptive?.Foreground
+                  ?? AdaptiveBackdropResolver.FromAppTheme(isDarkTheme).Foreground;
+        ViewModel.ApplyNotificationInk(new SolidColorBrush(ink));
     }
 
     private void RootBorder_OnPointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        if (!App.SupportsProgrammaticWindowPositioning)
-            return;
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
             || TopLevel.GetTopLevel(this) is not Window window)
             return;
 
-        _dragPointer = e.Pointer;
-        _dragStartScreenPoint = window.Position + ToPixelPoint(e.GetPosition(window), window.RenderScaling);
-        _dragStartWindowPosition = window.Position;
-        e.Pointer.Capture(RootBorder);
-    }
-
-    private void RootBorder_OnPointerMoved(object? sender, PointerEventArgs e)
-    {
-        if (!App.SupportsProgrammaticWindowPositioning)
-            return;
-        if (!ReferenceEquals(e.Pointer, _dragPointer)
-            || TopLevel.GetTopLevel(this) is not Window window)
-            return;
-
-        var screenPoint = window.Position + ToPixelPoint(e.GetPosition(window), window.RenderScaling);
-        window.Position = new PixelPoint(
-            _dragStartWindowPosition.X + screenPoint.X - _dragStartScreenPoint.X,
-            _dragStartWindowPosition.Y + screenPoint.Y - _dragStartScreenPoint.Y);
+        window.BeginMoveDrag(e);
     }
 
     private void RootBorder_OnPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -112,20 +278,7 @@ public partial class QuickDrawPage : UserControl
         if (e.InitialPressMouseButton != MouseButton.Left)
             return;
 
-        if (ReferenceEquals(e.Pointer, _dragPointer))
-        {
-            _dragPointer = null;
-            e.Pointer.Capture(null);
-        }
-
         RegisterClick();
-    }
-
-    private static PixelPoint ToPixelPoint(Point point, double renderScaling)
-    {
-        return new PixelPoint(
-            (int)Math.Round(point.X * renderScaling),
-            (int)Math.Round(point.Y * renderScaling));
     }
 
     private void ViewModel_OnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -135,6 +288,15 @@ public partial class QuickDrawPage : UserControl
 
         if (e.PropertyName == nameof(QuickDrawPageViewModel.NotificationOpacity))
             UpdateFloatingWindowOpacity();
+
+        if (e.PropertyName == nameof(QuickDrawPageViewModel.NotificationTheme))
+            ApplyNotificationTheme(ViewModel.NotificationTheme);
+
+        if (e.PropertyName == nameof(QuickDrawPageViewModel.IsDrawBlockedNoticeVisible)
+            && !ViewModel.IsDrawBlockedNoticeVisible
+            && !ViewModel.IsResultVisible
+            && _notificationWindow is { IsVisible: true })
+            SecRandom.App.HideQuickDrawNotificationWindow();
 
         Dispatcher.UIThread.Post(async () => await RunResultAnimationAsync(e.PropertyName), DispatcherPriority.Render);
     }
@@ -242,19 +404,40 @@ public partial class QuickDrawPage : UserControl
     {
         var seconds = ViewModel.ResultAutoCloseTime;
         _remainingAutoCloseSeconds = seconds;
+        _usesEdgeCountdown = seconds > 0 && TryApplyEdgeCountdownAppearance();
         UpdateAutoCloseHint();
         if (seconds == 0)
             return;
 
         var cts = new CancellationTokenSource();
         _autoCloseCts = cts;
+        var total = TimeSpan.FromSeconds(seconds);
+        var stopwatch = Stopwatch.StartNew();
         try
         {
-            while (_remainingAutoCloseSeconds > 0)
+            if (_usesEdgeCountdown)
             {
-                await Task.Delay(TimeSpan.FromSeconds(1), cts.Token);
-                _remainingAutoCloseSeconds--;
-                UpdateAutoCloseHint();
+                // 描边按真实剩余时间逐帧收缩，而不是每秒跳一格：窗口缩小时也不会突然加快。
+                while (true)
+                {
+                    var remaining = total - stopwatch.Elapsed;
+                    if (remaining <= TimeSpan.Zero)
+                        break;
+
+                    CountdownRing.Progress = remaining / total;
+                    await Task.Delay(AnimationFramePolicy.FrameIntervalMs, cts.Token);
+                }
+
+                _remainingAutoCloseSeconds = 0;
+            }
+            else
+            {
+                while (_remainingAutoCloseSeconds > 0)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(1), cts.Token);
+                    _remainingAutoCloseSeconds--;
+                    UpdateAutoCloseHint();
+                }
             }
 
             if (!_isUnloaded && autoCloseRevision == _autoCloseRevision && ReferenceEquals(_autoCloseCts, cts))
@@ -265,8 +448,13 @@ public partial class QuickDrawPage : UserControl
         }
         finally
         {
+            // 只有仍然是「当前这次自动关闭」时才收掉描边：更晚的一次已经接管时不能把它的描边藏掉。
             if (ReferenceEquals(_autoCloseCts, cts))
+            {
                 _autoCloseCts = null;
+                HideCountdownRing();
+            }
+
             cts.Dispose();
         }
     }
@@ -276,11 +464,52 @@ public partial class QuickDrawPage : UserControl
         _autoCloseCts?.Cancel();
         _autoCloseCts = null;
         _remainingAutoCloseSeconds = 0;
+        _usesEdgeCountdown = false;
+        HideCountdownRing();
         UpdateAutoCloseHint();
+    }
+
+    /// <summary>按配置决定这次自动关闭画不画四周描边；任何失败都退回文字倒计时。</summary>
+    private bool TryApplyEdgeCountdownAppearance()
+    {
+        try
+        {
+            var settings = ViewModel.Config.NotificationSettings.Default;
+            if (!settings.UsesEdgeCountdown)
+                return false;
+
+            CountdownRing.SetPalette(
+                settings.CountdownColorMode == (int)NotificationCountdownColorMode.Gradient,
+                settings.ResolvedCountdownStart,
+                settings.ResolvedCountdownEnd);
+            CountdownRing.Progress = 1;
+            CountdownRing.IsVisible = true;
+            return true;
+        }
+        catch
+        {
+            HideCountdownRing();
+            return false;
+        }
+    }
+
+    private void HideCountdownRing()
+    {
+        CountdownRing.IsVisible = false;
+        CountdownRing.Progress = 1;
     }
 
     private void UpdateAutoCloseHint()
     {
+        // 描边已经在表达剩余时间，这一行只留「三连击关闭」的静态说明，避免两个倒计时同时读秒。
+        if (_usesEdgeCountdown && _remainingAutoCloseSeconds > 0)
+        {
+            AutoCloseHintTextBlock.Text =
+                CommonResources.ResourceManager.GetString("C_QuickDrawManualCloseHint", CommonResources.Culture)
+                ?? throw new InvalidOperationException("Quick draw manual-close localization is missing.");
+            return;
+        }
+
         AutoCloseHintTextBlock.Text = _remainingAutoCloseSeconds > 0
             ? string.Format(
                 CommonResources.ResourceManager.GetString("C_QuickDrawAutoCloseHint", CommonResources.Culture)

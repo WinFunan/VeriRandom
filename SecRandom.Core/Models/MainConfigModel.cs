@@ -11,13 +11,13 @@ using AppearanceSettingsConfig = SecRandom.Core.Models.SubConfigs.Personalized.A
 using BackupConfig = SecRandom.Core.Models.SubConfigs.General.BackupConfig;
 using BasicSettingsConfig = SecRandom.Core.Models.SubConfigs.General.BasicSettingsConfig;
 using GeneralSettingsConfig = SecRandom.Core.Models.SubConfigs.General.GeneralSettingsConfig;
-using HistoryGroupSettingsConfig = SecRandom.Core.Models.SubConfigs.General.HistoryGroupSettingsConfig;
 using DefaultDrawSettingsConfig = SecRandom.Core.Models.SubConfigs.Picking.DefaultDrawSettingsConfig;
 using DrawSettingsConfigBase = SecRandom.Core.Models.SubConfigs.Picking.DrawSettingsConfigBase;
 using FairDrawSettingsConfig = SecRandom.Core.Models.SubConfigs.Picking.FairDrawSettingsConfig;
 using LotterySettingsConfig = SecRandom.Core.Models.SubConfigs.Picking.LotterySettingsConfig;
 using OverridableDrawSettings = SecRandom.Core.Models.SubConfigs.Picking.OverridableDrawSettings;
 using QuickDrawSettingsConfig = SecRandom.Core.Models.SubConfigs.Picking.QuickDrawSettingsConfig;
+using RandomNumberSettingsConfig = SecRandom.Core.Models.SubConfigs.Picking.RandomNumberSettingsConfig;
 using RollCallSettingsConfig = SecRandom.Core.Models.SubConfigs.Picking.RollCallSettingsConfig;
 
 namespace SecRandom.Core.Models;
@@ -38,6 +38,7 @@ public partial class MainConfigModel : ConfigBase, IJsonOnDeserialized
     [ObservableProperty] private RollCallSettingsConfig _rollCallSettings = new();
     [ObservableProperty] private QuickDrawSettingsConfig _quickDrawSettings = new();
     [ObservableProperty] private LotterySettingsConfig _lotterySettings = new();
+    [ObservableProperty] private RandomNumberSettingsConfig _randomNumberSettings = new();
 
     [ObservableProperty] private FloatingWindowSettingsConfig _floatingWindowSettings = new();
     private NotificationSettingsConfig _notificationSettings = new();
@@ -94,6 +95,10 @@ public partial class MainConfigModel : ConfigBase, IJsonOnDeserialized
         SimpleModeEnabled ? SimpleModeDefaults.LotterySettings : LotterySettings;
 
     [JsonIgnore]
+    public RandomNumberSettingsConfig EffectiveRandomNumberSettings =>
+        SimpleModeEnabled ? SimpleModeDefaults.RandomNumberSettings : RandomNumberSettings;
+
+    [JsonIgnore]
     public FairDrawSettingsConfig EffectiveFairDrawSettings =>
         SimpleModeEnabled ? SimpleModeDefaults.FairDrawSettings : FairDrawSettings;
 
@@ -120,10 +125,6 @@ public partial class MainConfigModel : ConfigBase, IJsonOnDeserialized
     [JsonIgnore]
     public TimerSettingsConfig EffectiveTimerSettings =>
         SimpleModeEnabled ? SimpleModeDefaults.TimerSettings : TimerSettings;
-
-    [JsonIgnore]
-    public HistoryGroupSettingsConfig EffectiveHistoryGroups =>
-        SimpleModeEnabled ? SimpleModeDefaults.HistoryGroups : General.HistoryGroups;
 
     [JsonIgnore]
     public BasicSettingsConfig Basic

@@ -134,9 +134,12 @@ public sealed class DrawCommitCoordinatorTests : IDisposable
             null!,
             null!,
             null!,
-            new ProfileQueryService(provider.GetRequiredService<IHistoryQueryService>()),
+            new ProfileQueryService(
+                provider.GetRequiredService<IProfileCatalogManager>(),
+                provider.GetRequiredService<IHistoryQueryService>()),
             null!,
-            provider.GetRequiredService<IFeatureAvailabilityService>());
+            provider.GetRequiredService<IFeatureAvailabilityService>(),
+            new PageRouteResolver(provider.GetRequiredService<IFeatureAvailabilityService>()));
 
         var response = await router.HandleIpcAsync(
             new IpcRequestEnvelope(1, "request", new IpcRequestPayload($"data/roll_call_history?name={listName}")),
