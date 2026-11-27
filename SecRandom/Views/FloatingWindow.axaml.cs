@@ -59,6 +59,8 @@ public partial class FloatingWindow : Window
     private readonly bool _isSecondary;
     private bool _edgePinned;
     private bool _pinnedOnLeft;
+    private bool _windowDragStartedByMouse;
+    private bool _isNativeWindowDrag;
     private readonly CourseLinkageService _linkageService = IAppHost.GetService<CourseLinkageService>();
     private readonly IFeatureAvailabilityService _featureAvailability = IAppHost.GetService<IFeatureAvailabilityService>();
     private bool _hiddenByCourseLinkage;
@@ -146,6 +148,45 @@ public partial class FloatingWindow : Window
     public bool IsHiddenByCourseLinkage => _hiddenByCourseLinkage;
     public bool IsSecondary => _isSecondary;
     public bool IsEdgePinned => _edgePinned;
+
+    /// <summary>快速抽取面板是否正在使用中（此时不参与停靠/对齐）。</summary>
+    public bool IsQuickPickActive => _quickPickState is not QuickPickState.Idle;
+
+    /// <summary>当前窗口位于屏幕（或钉住/停靠）哪一侧。</summary>
+    public bool IsOnLeftSide
+    {
+        get
+        {
+            if (_edgePinned)
+                return _pinnedOnLeft;
+
+            if (_isDocked)
+                return _isDockedOnLeft;
+
+            var width = Math.Max(1, (int)Math.Ceiling(Bounds.Width * RenderScaling));
+            var height = Math.Max(1, (int)Math.Ceiling(Bounds.Height * RenderScaling));
+            var workingArea = GetScreenForWindow(Position, width, height)?.WorkingArea;
+            if (workingArea is not { } area)
+                return false;
+
+            return Position.X + width / 2 <= area.Center.X;
+        }
+    }
+
+    /// <summary>另一侧被拖动时，让自己收起，同屏只保留一个展开态。</summary>
+    public void RequestAutoDock()
+    {
+        if (!IsVisible
+            || _isClosed
+            || _isDocked
+            || _isDockTransitioning
+            || _isMovingDockHandle
+            || IsQuickPickActive
+            || !EffectiveFloatingWindowSettings.StickToEdge)
+            return;
+
+        _ = CollapseToDockAsync();
+    }
 
     /// <summary>当前窗口中心的屏幕 Y 坐标；停靠态用停靠锚点。</summary>
     public int AnchorCenterY
@@ -1052,13 +1093,26 @@ public partial class FloatingWindow : Window
         if (!_isPendingWindowDrag)
             return;
 
+        CompleteWindowDrag(e.Pointer);
+        e.Handled = true;
+    }
+
+    /// <summary>
+    ///     结束一次窗口拖动。快速抽取在按住越界时也会走这里收尾，否则
+    ///     <c>_isPendingWindowDrag</c>/<c>_isMovingWindow</c> 会留在按下状态，
+    ///     松手后窗口会继续跟随指针。
+    /// </summary>
+    private void CompleteWindowDrag(IPointer pointer)
+    {
         _isPendingWindowDrag = false;
-        if (!_isMovingWindow)
+        _isNativeWindowDrag = false;
+        var wasMoving = _isMovingWindow;
+        _isMovingWindow = false;
+        pointer.Capture(null);
+
+        if (!wasMoving)
             return;
 
-        _isMovingWindow = false;
-        e.Pointer.Capture(null);
-        e.Handled = true;
         if (_edgePinned)
         {
             Position = GetPinnedWindowPosition(Position.Y);

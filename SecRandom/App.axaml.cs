@@ -2896,6 +2896,9 @@ public partial class App : Application
     /// <summary>主窗口当前是否可见（IPC 的 <c>state.windows</c> 读取真实状态）。</summary>
     public static bool IsMainWindowVisible => _mainWindow is { IsVisible: true };
 
+    /// <summary>设置窗口当前是否可见。</summary>
+    public static bool IsSettingsWindowVisible => _settingsWindow is { IsVisible: true };
+
     public static void ShowMainWindow(string? pageId)
     {
         ObserveTask(ShowMainWindowCoreAsync(pageId), "Failed to show main window.");
