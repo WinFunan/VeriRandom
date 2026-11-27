@@ -96,11 +96,8 @@
   <data name="C_SettingsDigestBadgeFormat" xml:space="preserve">
     <value>ダイジェスト {0}</value>
   </data>
-  <data name="C_SettingsDigestBadgeTipFormat" xml:space="preserve">
-    <value>設定ファイルのダイジェスト（SHA-256）：{0}
-ファイル：{1}
-このバッジは「その他の設定」で非表示にできます</value>
-  </data>
+  <data name="C_SettingsDigestBadgeTipFormat" xml:space="preserve"><value>構成ダイジェスト（SHA-256）: {0}
+構成そのもののみを対象とし、ウィンドウの位置とサイズ、直近のタイマープリセット、前回の更新確認時刻は含みません</value></data>
   <data name="O_HistoryGroup" xml:space="preserve">
     <value>記録グループ</value>
   </data>

@@ -2484,3 +2484,43 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 
 - `SyncRelayTests` 21 条全部通过：其中两条用 relay 自身的 `EnvelopeCrypto` 生成的参考信封（quick 与 session 各一份，含固定 Argon2 盐与参数）在本实现中解密成功，证明 HKDF、CTR 计数器、HMAC 排布与 Argon2id 参数逐字节一致。
 - `SecRandom.Desktop` 编译通过；`SecRandom.Core.Tests` 全量套件通过数与既有基线一致。
+
+---
+
+## 86. 配置摘要重启后自行变化：修掉更新设置的反序列化误判，并让徽标改统计「配置本身」
+
+**症状**：不启用分离签名时，主界面左上角的「摘要 …」在重启程序后变化，即使没有进入设置、也没有改过任何配置。
+
+### 原因一：`UpdateSettingsConfig` 的存在性标记在反序列化时永远为假
+
+`UpdateModeVersion` 用 `[ObservableProperty]` 生成，字段的变更回调 `OnUpdateModeVersionChanged` 只在**值真正改变**时触发。配置文件里保存的正是默认值 `update_mode_version: 1`，反序列化时新旧值相等，回调不触发 → `_updateModeVersionLoaded` 保持 `false` → `IJsonOnDeserialized.OnDeserialized` 把**每一次加载**都当成旧配置升级，执行 `AutoUpdateMode = AutoUpdateMode == 0 ? 0 : 1`。于是：
+
+- 内存里的 `auto_update_mode` 从 3 被改成 1（用户的「自动检查并安装」被静默降级）；
+- 下一次任何 `Save()`（浮动窗写入 `FloatPosition`、主窗保存尺寸、更新检查写入时间等）都会把迁移后的值写回磁盘，`settings.json` 的字节因此变化。
+
+### 原因二：徽标统计的是原始文件，天然包含与配置无关的运行时记账
+
+`RollCallPageViewModel.TrySetLocalDigestBadge` 直接对 `data/config/settings.json` 做 SHA-256。同一个文件里还写着：浮动窗位置（`float_position`）、保存的窗口宽高（`basic.main_window_width/height`、`settings_window_width/height`）、最近计时预设（`recent_timer_preset_seconds`）、上次更新检查时间（`update_settings.last_check_time`）、结果小窗尺寸（`more_settings.result_mini_window_width/height`）。这些值会由程序自己在启动/关闭时写入，所以即使没有任何配置改动，重启后文件的哈希也可能变化。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom.Core/Models/SubConfigs/UpdateSettingsConfig.cs` | `UpdateModeVersion` 改为手写属性：setter 无条件置 `_updateModeVersionLoaded = true` 再 `SetProperty`；删除只会在值变化时触发的 `OnUpdateModeVersionChanged`。迁移只在字段**确实缺失**时执行 |
+| `SecRandom.Core/Services/Security/SettingsDigest.cs`（新增） | 对 `MainConfigModel` 的规范化投影做 SHA-256：按 `ConfigServiceBase.JsonOptions` 序列化，移除上表列出的运行时记账路径，按键名排序后哈希。返回小写 hex |
+| `SecRandom/ViewModels/MainPages/RollCallPageViewModel.cs` | 本地指纹模式的徽标改用 `SettingsDigest.Compute(Config)`，不再读文件；`SignedPolicyFingerprint`（分离签名模式）保持不变 |
+| `SecRandom/Langs/MainPages/RollCall/Resources*.resx` | `C_SettingsDigestBadgeTipFormat` 三语改为「配置摘要（SHA-256）：{0}」并注明不含窗口位置与尺寸、最近计时预设与上次检查更新时间 |
+| `SecRandom.Core.Tests/SettingsRoundTripStabilityTests.cs`（新增） | 默认配置与「翻转所有布尔/字符串/枚举」的配置都必须 save → load → save 后逐字节一致；迁移存在性标记（`*Initialized`）不参与翻转，避免把有意为之的旧配置迁移当成不稳定 |
+| `SecRandom.Core.Tests/SettingsDigestTests.cs`（新增） | 改浮动窗位置/窗口尺寸/最近计时预设/检查时间/结果小窗尺寸，摘要不变；改 `TimestampAuthorityEnabled` 摘要变化；保存-加载往返摘要不变；两台只有窗口几何不同的机器摘要相同 |
+
+### 边界
+
+- **篡改检测没有放松**：`SettingsIntegrityService` 仍然对 `settings.json` 的**原始字节**做 SHA-256 并记录指纹，窗口位置被改动同样会被它发现。徽标只是换成了一个「配置摘要」，两者服务的目的不同。
+- **迁移逻辑保留**：确实没有任何 `update_mode_version` 的旧配置仍然按原规则降级为 1（旧版把非零视为定时检查），只是不再把已经带版本的配置误判成旧配置。
+- 徽标现在统计**已加载的模型**：手工改坏文件导致回退默认值时，徽标也会反映默认值，而完整性闸门会在启动时提示文件被改动。
+
+### 验证
+
+- `SecRandom.Desktop` 编译 0 错误。
+- `SecRandom.Core.Tests`：2191 通过 / 11 跳过 / 24 失败（全部为既有基线；新增的 6 条稳定性与摘要测试全部通过）。
+- 真机回归点：开启「显示设置摘要徽标」后连续重启不应改变摘要；拖动浮动窗、调整主窗口尺寸、等待一次更新检查后重启，摘要仍不变；改一项真正的抽取/隐私设置后摘要立即变化。

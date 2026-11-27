@@ -10,7 +10,22 @@ public partial class UpdateSettingsConfig : ObservableObject, IJsonOnDeserialize
     [JsonIgnore] private bool _updateModeVersionLoaded;
 
     [ObservableProperty] private int _autoUpdateMode = 3;
-    [ObservableProperty] private int _updateModeVersion = 1;
+
+    // Hand-written instead of [ObservableProperty] on purpose: the generator's setter only raises
+    // OnUpdateModeVersionChanged when the value actually changes, so a file that stores the default value (1)
+    // never sets the "this field was present" flag. The deserialization migration then runs on every load and
+    // silently downgrades auto_update_mode (3 → 1), which also rewrites settings.json and changes its digest.
+    private int _updateModeVersion = 1;
+
+    public int UpdateModeVersion
+    {
+        get => _updateModeVersion;
+        set
+        {
+            _updateModeVersionLoaded = true;
+            SetProperty(ref _updateModeVersion, value);
+        }
+    }
     [ObservableProperty] private UpdateChannel _updateChannel = UpdateChannel.Release;
     [ObservableProperty] private UpdateSource _updateSource = UpdateSource.Auto;
     [ObservableProperty]
@@ -23,7 +38,6 @@ public partial class UpdateSettingsConfig : ObservableObject, IJsonOnDeserialize
             LastCheckTime = null;
     }
 
-    partial void OnUpdateModeVersionChanged(int value) => _updateModeVersionLoaded = true;
 
     void IJsonOnDeserialized.OnDeserialized()
     {

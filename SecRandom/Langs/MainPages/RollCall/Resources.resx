@@ -99,11 +99,8 @@
   <data name="C_SettingsDigestBadgeFormat" xml:space="preserve">
     <value>摘要 {0}</value>
   </data>
-  <data name="C_SettingsDigestBadgeTipFormat" xml:space="preserve">
-    <value>设置文件摘要（SHA-256）：{0}
-文件：{1}
-可在「更多设置」里关闭这个徽标</value>
-  </data>
+  <data name="C_SettingsDigestBadgeTipFormat" xml:space="preserve"><value>配置摘要（SHA-256）：{0}
+仅统计配置本身，不含窗口位置与尺寸、最近计时预设与上次检查更新时间</value></data>
   <data name="O_HistoryGroup" xml:space="preserve">
     <value>记录组</value>
   </data>

@@ -103,11 +103,8 @@
   <data name="C_SettingsDigestBadgeFormat" xml:space="preserve">
     <value>digest {0}</value>
   </data>
-  <data name="C_SettingsDigestBadgeTipFormat" xml:space="preserve">
-    <value>Settings file digest (SHA-256): {0}
-File: {1}
-This badge can be turned off in More settings</value>
-  </data>
+  <data name="C_SettingsDigestBadgeTipFormat" xml:space="preserve"><value>Configuration digest (SHA-256): {0}
+Covers configuration only; window geometry, recent timer presets and the last update-check time are excluded</value></data>
   <data name="O_HistoryGroup" xml:space="preserve">
      <value>Record group</value>
   </data>

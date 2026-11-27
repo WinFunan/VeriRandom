@@ -177,8 +177,10 @@ public sealed partial class RollCallPageViewModel : ViewModelBase, IDisposable
     public string SignedPolicyTooltip { get; private set; } = string.Empty;
 
     /// <summary>
-    ///     Fills the badge with the local settings digest when detached signing is not in play. The digest is recomputed
-    ///     from the file rather than read from the credential envelope, so what the badge shows is what is on disk now.
+    ///     Fills the badge with the local configuration digest when detached signing is not in play. The digest is
+    ///     computed from the live settings model and deliberately excludes runtime bookkeeping (window geometry,
+    ///     recent timer presets, the last update-check time), so a plain restart does not change it while a real
+    ///     configuration change does.
     /// </summary>
     private void TrySetLocalDigestBadge()
     {
@@ -196,20 +198,13 @@ public sealed partial class RollCallPageViewModel : ViewModelBase, IDisposable
 
         try
         {
-            var path = SecRandom.Shared.Utils.GetFilePath("config", "settings.json");
-            if (!System.IO.File.Exists(path))
-                return;
-
-            var hash = Convert.ToHexString(
-                System.Security.Cryptography.SHA256.HashData(System.IO.File.ReadAllBytes(path))).ToLowerInvariant();
-
+            var hash = SecRandom.Core.Services.Security.SettingsDigest.Compute(Config);
             SignedPolicyBadgeText = string.Format(SR.C_SettingsDigestBadgeFormat, hash[..12]);
-            SignedPolicyTooltip = string.Format(SR.C_SettingsDigestBadgeTipFormat, hash, path);
+            SignedPolicyTooltip = string.Format(SR.C_SettingsDigestBadgeTipFormat, hash);
         }
-        catch (System.IO.IOException)
+        catch (InvalidOperationException)
         {
-            // A settings file that cannot be read right now just leaves the badge hidden; the integrity gate reports
-            // the real problem at startup.
+            // A model that cannot be projected right now just leaves the badge hidden.
         }
     }
 
