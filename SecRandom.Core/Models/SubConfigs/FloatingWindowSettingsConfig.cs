@@ -86,6 +86,12 @@ public partial class FloatingWindowSettingsConfig : ObservableObject
     // closes. This is not the same thing as DoNotStealFocus above: that one would avoid taking the foreground
     // at all, while this one hands it back after the result has been shown and closed.
     [ObservableProperty] private bool _restoreFocusAfterQuickDraw;
+    // 悬浮窗自定义文字：默认关闭；空字符串等于不显示，旧配置缺字段时按默认值加载。
+    [ObservableProperty] private bool _enableFloatingWindowText;
+    [ObservableProperty] private string _floatingWindowText = string.Empty;
+
+    // 自定义文字字号（像素）：0 表示跟随悬浮窗尺寸自动缩放，与按钮字号保持同一比例。
+    [ObservableProperty] private int _floatingWindowTextFontSize;
     [ObservableProperty] private int _floatingWindowSize = 56;
     [ObservableProperty]
     private int _longPressDuration = QuickDrawLongPressGesture.DefaultHoldDurationMilliseconds;
