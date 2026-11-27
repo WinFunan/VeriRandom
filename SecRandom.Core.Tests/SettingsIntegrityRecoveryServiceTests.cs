@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 using Microsoft.Extensions.Logging.Abstractions;
+using SecRandom.Core.Abstraction;
 using SecRandom.Core.Models;
 using SecRandom.Core.Services.Archive;
 using SecRandom.Core.Services.Config;
