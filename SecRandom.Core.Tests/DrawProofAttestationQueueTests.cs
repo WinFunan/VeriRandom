@@ -295,6 +295,11 @@ public sealed class DrawProofAttestationQueueTests : IDisposable
             return Handler(proof);
         }
 
+        public Task<WitnessAttestationResult> AttestOwnAsync(OwnProof own, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new WitnessAttestationResult("own-receipt-token", null));
+        }
+
         public Task<DrawProof> NotarizeAsync(FormalNotarizationRequest request, CancellationToken cancellationToken)
         {
             return Task.FromResult(new DrawProof());

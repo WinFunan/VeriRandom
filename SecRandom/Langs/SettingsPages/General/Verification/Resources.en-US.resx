@@ -37,7 +37,7 @@
     <value>I have read and understood the limitations above.</value>
   </data>
   <data name="M_ModeConfirmLocal">
-    <value>Ordinary mode draws locally immediately, works offline, and saves a replayable proof. When online, the app submits one replay-signing request to fair.sectl.cn in the background only for each newly completed ordinary draw and requests a third-party time stamp (the proof digest only — never the roster or draw content). Offline or failed historical proofs are not uploaded automatically.
+    <value>Ordinary mode draws locally immediately, works offline, and saves a replayable proof. When online, the app submits one replay-signing request in the background to this fork's own witness service (witness.yeyixiao.com) only for each newly completed ordinary draw and requests a third-party time stamp (the proof digest only — never the roster or draw content). Offline or failed historical proofs are not uploaded automatically.
 
 Proofs form an append-only hash chain, so later edits, deleted proofs, and a wiped-and-rebuilt chain are detectable; the service also remembers the chain head it has seen for each device, so rebuilding after deleting the local proofs is reported as a backwards chain position.
 
@@ -85,7 +85,7 @@ It prevents replacement of local draw code, random seeds, or result files during
     <value>Submit for signature verification after a draw</value>
   </data>
   <data name="S_AttestationUpload_D" xml:space="preserve">
-    <value>Whether an ordinary draw is submitted automatically to SECTL servers for signing and server-side replay verification. Unavailable until the cross-border data transfer notice is accepted on the privacy settings page. There is no default here: nothing is submitted while it is unchosen</value>
+    <value>Whether an ordinary draw is submitted automatically to this fork's own witness service (witness.yeyixiao.com) for signing and server-side replay verification. There is no default here: nothing is submitted while it is unchosen</value>
   </data>
   <data name="S_ProofTrust" xml:space="preserve">
     <value>Proof trust score</value>
@@ -103,7 +103,7 @@ It prevents replacement of local draw code, random seeds, or result files during
     <value>Time-stamp authority</value>
   </data>
   <data name="C_ProofTrust_Server" xml:space="preserve">
-    <value>SECTL server (server-side verification)</value>
+    <value>Witness service (server-side replay attestation)</value>
   </data>
   <data name="C_ProofTrust_Witness" xml:space="preserve">
     <value>Social witness</value>

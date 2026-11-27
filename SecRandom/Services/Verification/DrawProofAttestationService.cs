@@ -167,7 +167,7 @@ public sealed class DrawProofAttestationService(
 
     private bool IsEnabled =>
         configHandler.Data.General.Verification.Mode == VerificationMode.Ordinary
-        && SectlTrafficPolicy.IsAttestationUploadAllowed(configHandler);
+        && SectlTrafficPolicy.IsAttestationUploadSelected(configHandler);
 
     private TimeSpan GetNextDelay()
     {
@@ -259,7 +259,15 @@ public sealed class DrawProofAttestationService(
                 // Kept in memory so a later timestamp failure does not ask the service to re-attest the same proof.
                 item.Receipt = receipt;
                 RecordChainAnchor(proof, attestation.Chain);
+                // The receipt is now held, so a later failure (reference-node anchoring or the time stamp) must
+                // not be reported as a receipt failure.
+                stage = ProofSubmissionStage.Timestamp;
             }
+
+            // The witness only accepts a reference node after its Up proof is anchored, so this runs after the
+            // receipt above (or immediately when a previous pass already anchored the Up chain). A failure here
+            // keeps the queue item alive and retries just this step.
+            await AttestOwnProofAsync(item, stoppingToken).ConfigureAwait(false);
 
             if (requestedTimestamp)
             {
@@ -334,6 +342,26 @@ public sealed class DrawProofAttestationService(
             logger.LogWarning(exception, "自有参考证明时间戳盖章失败，上游证明提交继续。ProofId={ProofId}", own.ProofId);
             RaiseStatusChanged();
         }
+    }
+
+    /// <summary>
+    ///     Anchors the reference node in the witness's Own chain once, after the Up proof is anchored. The Own
+    ///     chain is a reference declaration rather than a fairness input, but a node without an anchor is a
+    ///     missing piece of evidence, so a failure is surfaced and retried instead of being swallowed.
+    /// </summary>
+    private async Task AttestOwnProofAsync(ProofAttestationQueueItem item, CancellationToken stoppingToken)
+    {
+        var ownPath = OwnProofPaths.FromUpPath(item.Path);
+        if (!ownProofExporter.TryRead(ownPath, out var own) || own is null
+            || !string.IsNullOrWhiteSpace(own.WitnessToken))
+            return;
+
+        using var timeout = CreateRequestTimeout(stoppingToken);
+        var result = await witnessClient.AttestOwnAsync(own, timeout.Token).ConfigureAwait(false);
+        ownProofExporter.SaveAtPath(ownPath, own with { WitnessToken = result.Receipt });
+        logger.LogInformation(
+            "参考节点已在见证服务中锚定：ProofId={ProofId}，参考序号={OwnIndex}，链状态={Status}。",
+            own.ProofId, own.Chain.Index, result.Chain?.Status ?? "-");
     }
 
     /// <summary>

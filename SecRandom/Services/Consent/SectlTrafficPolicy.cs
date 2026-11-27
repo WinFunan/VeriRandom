@@ -46,8 +46,8 @@ public static class SectlTrafficPolicy
     ///     The single answer to "may anything leave this device for SECTL?". It requires **both**
     ///     acknowledgements — upstream's online-services policy and the fork's cross-border notice — and the device
     ///     switch to be off, so a user who declined either one (or flipped the switch) keeps every SECTL path closed:
-    ///     sign-in, heartbeat, cloud backup, online status, usage counters, the version report, announcements, and proof
-    ///     attestation.
+    ///     sign-in, heartbeat, cloud backup, online status, usage counters, the version report, announcements, and
+    ///     formal notarization.
     /// </summary>
     public static bool IsEgressAllowed(MainConfigHandler configHandler) =>
         !IsEgressSwitchOff()
@@ -55,12 +55,14 @@ public static class SectlTrafficPolicy
         && IsServicesPolicyAccepted(configHandler);
 
     /// <summary>
-    ///     Ordinary-draw replay attestation is an additional, explicit choice on top of the egress consent.
-    ///     <see cref="AttestationUploadMode.Unset" /> means the user has not been asked yet and must not upload.
+    ///     Ordinary-draw replay attestation is now uploaded to the fork's own witness service
+    ///     (<c>witness.yeyixiao.com</c>), which is not a SECTL service, so only the user's explicit choice gates
+    ///     it. <see cref="AttestationUploadMode.Unset" /> means the user has not been asked yet and must not
+    ///     upload. The SECTL egress switch and the cross-border notice still gate every SECTL path — including
+    ///     formal notarization, which stays on <c>fair.sectl.cn</c>.
     /// </summary>
-    public static bool IsAttestationUploadAllowed(MainConfigHandler configHandler) =>
-        IsEgressAllowed(configHandler)
-        && configHandler.Data.General.Verification.AttestationUpload == AttestationUploadMode.Enabled;
+    public static bool IsAttestationUploadSelected(MainConfigHandler configHandler) =>
+        configHandler.Data.General.Verification.AttestationUpload == AttestationUploadMode.Enabled;
 
     public static void MarkTransferNoticeAccepted(MainConfigHandler configHandler)
     {

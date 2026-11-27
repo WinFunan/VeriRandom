@@ -48,7 +48,7 @@ public sealed class WitnessChainAnchor
     public int Breaks { get; init; }
 }
 
-public sealed record WitnessAttestationResult(string Receipt, WitnessChainAnchor? Chain = null);
+public sealed record WitnessAttestationResult(string Receipt, WitnessChainAnchor? Chain = null, string? KeyId = null);
 
 public sealed class FormalNotarizationRequest
 {
@@ -113,6 +113,13 @@ public interface IWitnessClient
 {
     Task<WitnessAttestationResult> AttestAsync(
         DrawProof proof,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    ///     Anchors the reference (<c>*.ownproof.json</c>) node of an already attested draw.
+    /// </summary>
+    Task<WitnessAttestationResult> AttestOwnAsync(
+        OwnProof own,
         CancellationToken cancellationToken);
 
     Task<DrawProof> NotarizeAsync(

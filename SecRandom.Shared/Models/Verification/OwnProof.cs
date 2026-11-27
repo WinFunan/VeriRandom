@@ -39,6 +39,13 @@ public sealed record class OwnProof
     [JsonPropertyName("timestampToken")]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? TimestampToken { get; init; }
+
+    // Receipt the witness returned when it anchored this node in its own chain. It binds the reference node's
+    // self hash to the witness's view of the chain, so a local rewrite of the reference file cannot keep a
+    // receipt that was issued for a different node. Null while anchoring is still pending.
+    [JsonPropertyName("witnessToken")]
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? WitnessToken { get; init; }
 }
 
 /// <summary>

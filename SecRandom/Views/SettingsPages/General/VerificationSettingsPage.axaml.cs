@@ -43,9 +43,9 @@ public partial class VerificationSettingsPage : UserControl
     private bool _restoringAttestationUpload;
 
     /// <summary>
-    ///     Projects the stored ordinary-draw upload choice onto the settings radio pair. The group is
-    ///     disabled while the cross-border notice has not been accepted, because every SECTL path —
-    ///     this upload included — stays blocked until then.
+    ///     Projects the stored ordinary-draw upload choice onto the settings radio pair. Ordinary-draw proofs go
+    ///     to this fork's own witness service, which is not a SECTL service, so the SECTL egress switch and the
+    ///     cross-border notice must not disable this choice; formal notarization keeps its own consent gate.
     /// </summary>
     private void RefreshAttestationUpload()
     {
@@ -55,10 +55,8 @@ public partial class VerificationSettingsPage : UserControl
             var mode = ConfigHandler.Data.General.Verification.AttestationUpload;
             AttestationUploadOnRadio.IsChecked = mode == AttestationUploadMode.Enabled;
             AttestationUploadOffRadio.IsChecked = mode == AttestationUploadMode.Disabled;
-            var egressAllowed = SectlTrafficPolicy.IsEgressAllowed(ConfigHandler);
-            AttestationUploadGroup.IsEnabled = egressAllowed;
-            // 未同意出境须知时就地给出补签入口：既告诉用户去哪里补，也省掉「补签后还要重进本页」
-            EgressConsentPrompt.IsVisible = !egressAllowed;
+            AttestationUploadGroup.IsEnabled = true;
+            EgressConsentPrompt.IsVisible = false;
         }
         finally
         {

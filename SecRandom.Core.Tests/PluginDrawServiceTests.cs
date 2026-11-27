@@ -253,6 +253,11 @@ public sealed class PluginDrawServiceTests : IDisposable
             return Task.FromResult(new WitnessAttestationResult("attested", null));
         }
 
+        public Task<WitnessAttestationResult> AttestOwnAsync(OwnProof own, CancellationToken cancellationToken)
+        {
+            return Task.FromResult(new WitnessAttestationResult("own-attested", null));
+        }
+
         public Task<DrawProof> NotarizeAsync(FormalNotarizationRequest request, CancellationToken cancellationToken)
         {
             return Task.FromResult(new DrawProof());

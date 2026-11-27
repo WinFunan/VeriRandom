@@ -58,7 +58,43 @@ public sealed class WitnessClient(
             receipt.Mode != proof.Mode)
             throw new InvalidDataException("Server attestation is not bound to this proof.");
 
-        return new WitnessAttestationResult(envelope.Token);
+        return new WitnessAttestationResult(envelope.Token, envelope.Chain, envelope.KeyId);
+    }
+
+    /// <summary>
+    ///     Anchors this draw's reference node in the witness's Own chain. The witness requires the matching Up
+    ///     proof to be anchored first, so the caller submits this only after <see cref="AttestAsync" /> returned.
+    ///     An <c>up_not_anchored</c> failure is transient from the caller's point of view and is retried through the
+    ///     ordinary attestation queue.
+    /// </summary>
+    public async Task<WitnessAttestationResult> AttestOwnAsync(
+        OwnProof own,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(own);
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(WitnessServiceUrl), "v1/own-proofs/attest"))
+        {
+            Content = JsonContent.Create(own, options: JsonOptions)
+        };
+        AddClientId(request);
+        using var response = await httpClient.SendAsync(request, cancellationToken)
+            .ConfigureAwait(false);
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            throw new HttpRequestException(
+                $"Own proof anchoring failed with {(int)response.StatusCode}: {error}", null, response.StatusCode);
+        }
+
+        var envelope = await response.Content.ReadFromJsonAsync<WitnessAttestationResponse>(JsonOptions, cancellationToken)
+            .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty own-proof response.");
+        var receipt = VerifyToken<WitnessReceipt>(envelope.Token);
+        if (receipt.ProofId != own.ProofId
+            || !string.Equals(receipt.Role, "server-own-anchor", StringComparison.Ordinal))
+            throw new InvalidDataException("Own proof anchor is not bound to this reference node.");
+
+        return new WitnessAttestationResult(envelope.Token, envelope.Chain, envelope.KeyId);
     }
 
     public async Task<DrawProof> NotarizeAsync(
@@ -90,7 +126,7 @@ public sealed class WitnessClient(
                 lockedRequest.Length);
         }
 
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(WitnessServiceUrl), "v1/notarizations"))
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(NotaryServiceUrl), "v1/notarizations"))
         {
             Content = JsonContent.Create(request, options: JsonOptions)
         };
@@ -192,7 +228,9 @@ public sealed class WitnessClient(
         request.Headers.Add("X-SecRandom-Client-Id", clientId.ToString("D"));
     }
 
-    internal static T VerifyToken<T>(string token)
+    internal static T VerifyToken<T>(
+        string token,
+        IReadOnlyList<(string? KeyId, string PublicKey)>? trustedKeys = null)
     {
         var parts = token.Split('.', StringSplitOptions.None);
         if (parts.Length != 2)
@@ -200,14 +238,89 @@ public sealed class WitnessClient(
 
         var payload = FromBase64Url(parts[0]);
         var signature = FromBase64Url(parts[1]);
-        var publicKey = FromBase64Url(WitnessPublicKey);
-        using var verifier = ECDsa.Create();
-        verifier.ImportSubjectPublicKeyInfo(publicKey, out var bytesRead);
-        if (bytesRead != publicKey.Length || !verifier.VerifyData(payload, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence))
-            throw new CryptographicException("Witness token signature is invalid.");
+        var keys = trustedKeys ?? TrustedReceiptKeys;
+        var declaredKeyId = TryReadKeyId(payload);
 
-        return JsonSerializer.Deserialize<T>(payload, JsonOptions)
-            ?? throw new InvalidDataException("Witness token payload is invalid.");
+        // A receipt that names a key we publish is only allowed to verify with that key. A receipt with no
+        // name (SECTL notary receipts issued before the witness existed) is tried against every trusted key.
+        var candidates = SelectReceiptKeys(declaredKeyId, keys);
+
+        foreach (var key in candidates)
+        {
+            if (!TryVerifySignature(key.PublicKey, payload, signature))
+                continue;
+
+            return JsonSerializer.Deserialize<T>(payload, JsonOptions)
+                   ?? throw new InvalidDataException("Witness token payload is invalid.");
+        }
+
+        throw new CryptographicException("Witness token signature is invalid.");
+    }
+
+    /// <summary>
+    ///     Picks which trusted keys a receipt may verify with. Kept separate from the crypto so the selection
+    ///     rule itself is testable on a machine whose CNG provider cannot import a P-256 key.
+    /// </summary>
+    internal static IReadOnlyList<(string? KeyId, string PublicKey)> SelectReceiptKeys(
+        string? declaredKeyId,
+        IReadOnlyList<(string? KeyId, string PublicKey)> keys)
+    {
+        if (declaredKeyId is null)
+            return keys;
+
+        var named = keys
+            .Where(key => key.KeyId is not null
+                          && string.Equals(key.KeyId, declaredKeyId, StringComparison.Ordinal))
+            .ToArray();
+        return named.Length > 0 ? named : keys;
+    }
+
+    private static string? TryReadKeyId(ReadOnlySpan<byte> payload)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(payload.ToArray());
+            foreach (var name in new[] { "keyId", "KeyId" })
+            {
+                if (document.RootElement.TryGetProperty(name, out var value)
+                    && value.ValueKind == JsonValueKind.String)
+                    return value.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            // A payload that cannot be read simply has no declared key id; signature verification still decides.
+        }
+
+        return null;
+    }
+
+    private static bool TryVerifySignature(string publicKeyBase64, ReadOnlySpan<byte> payload,
+        ReadOnlySpan<byte> signature)
+    {
+        byte[] publicKey;
+        try
+        {
+            publicKey = FromBase64Url(publicKeyBase64);
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
+
+        using var verifier = ECDsa.Create();
+        try
+        {
+            verifier.ImportSubjectPublicKeyInfo(publicKey, out var bytesRead);
+            if (bytesRead != publicKey.Length)
+                return false;
+        }
+        catch (CryptographicException)
+        {
+            return false;
+        }
+
+        return verifier.VerifyData(payload, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
     }
 
     /// <summary>
@@ -369,7 +482,26 @@ public sealed class WitnessClient(
         hash.AppendData(buffer);
     }
 
-    private const string WitnessServiceUrl = "https://fair.sectl.cn/";
-    private const string WitnessPublicKey =
-        "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcoho+hm/avirZMgRdkQak/ZpGuZtZWnXdFjvKTLj+dGa5jfkA7nsEg3H+t/ytDooxHFpWQ0I07u+CtZXgwMbog==";
+    /// <summary>
+    ///     Ordinary-draw replay attestation, the fork's reference-chain anchors and chain queries all go to the
+    ///     fork's own witness service. It is not a SECTL service, so the SECTL egress switch does not silence it;
+    ///     the user's own "upload ordinary proofs" choice still does.
+    /// </summary>
+    internal const string WitnessServiceUrl = "https://witness.yeyixiao.com/";
+
+    /// <summary>Formal notarization has no endpoint on the fork's witness yet, so it stays on SECTL.</summary>
+    private const string NotaryServiceUrl = "https://fair.sectl.cn/";
+
+    /// <summary>
+    ///     Receipt signing keys this build accepts. The witness entry carries the key id it publishes at
+    ///     <c>/v1/keys</c>; the SECTL notary entry has no advertised id for receipts issued before the fork's
+    ///     witness existed, so it is tried only when no listed id matches.
+    /// </summary>
+    internal static readonly (string? KeyId, string PublicKey)[] TrustedReceiptKeys =
+    [
+        ("p256-ef512914deb4ae56",
+            "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE2dY0Ga5Nenrv2cXAB8w1C9DYPux3gMdeOkKHstamzDUvovlHLNoF559nUA5OXNbCy+1aoKWgzROqK187gkfDew=="),
+        (null,
+            "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcoho+hm/avirZMgRdkQak/ZpGuZtZWnXdFjvKTLj+dGa5jfkA7nsEg3H+t/ytDooxHFpWQ0I07u+CtZXgwMbog==")
+    ];
 }

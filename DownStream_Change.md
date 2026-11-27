@@ -2524,3 +2524,40 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 - `SecRandom.Desktop` 编译 0 错误。
 - `SecRandom.Core.Tests`：2191 通过 / 11 跳过 / 24 失败（全部为既有基线；新增的 6 条稳定性与摘要测试全部通过）。
 - 真机回归点：开启「显示设置摘要徽标」后连续重启不应改变摘要；拖动浮动窗、调整主窗口尺寸、等待一次更新检查后重启，摘要仍不变；改一项真正的抽取/隐私设置后摘要立即变化。
+
+---
+
+## 87. 普通模式重放存证接入自建见证服务，参考链节点随之上链
+
+**背景**：`witness.yeyixiao.com` 已上线（`D:\Source\Repos\VeriRandom-Witness`），对外提供 `POST /v1/proofs/attest`、`POST /v1/own-proofs/attest`、`GET /v1/chains/head`、`GET /v1/chains/{clientId}`、`GET /v1/keys`、`GET /healthz`，用 ECDSA P-256 签发回执，回执格式为 `base64url(json-payload).base64url(der-signature)`。它与本仓客户端既有契约同形，因此不再维护第二套协议。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/Services/Verification/WitnessClient.cs` | `WitnessServiceUrl` 改为 `https://witness.yeyixiao.com/`；新增 `NotaryServiceUrl`（`https://fair.sectl.cn/`），正式公证仍只走它；新增可测试的 `SelectReceiptKeys` 与多密钥回执校验（`TrustedReceiptKeys`：witness 的 `p256-ef512914deb4ae56` 与其 SPKI 公钥，加一条无 `keyId` 的旧 SECTL 公证公钥作为回溯）；新增 `AttestOwnAsync`，把参考节点提交到 `/v1/own-proofs/attest` 并校验回执 `role = "server-own-anchor"` 与 `proofId` |
+| `SecRandom/Services/Verification/WitnessContracts.cs` | `IWitnessClient` 增加 `AttestOwnAsync`；`WitnessAttestationResult` 增加 `KeyId` |
+| `SecRandom.Shared/Models/Verification/OwnProof.cs` | 参考节点新增可空 `witnessToken`（`WitnessToken`）：见证服务锚定该节点后写回，未锚定时保持 `null` |
+| `SecRandom/Services/Consent/SectlTrafficPolicy.cs` | 新增 `IsAttestationUploadSelected`（只看用户是否选择上传普通证明）；普通重放存证改用它，因此**不再**被 SECTL 出境开关或跨境须知截断；正式公证仍走 `SectlTrafficPolicy` |
+| `SecRandom/Services/Verification/DrawProofAttestationService.cs` | `IsEnabled` 改用 `IsAttestationUploadSelected`；Up 证明回执取得后（或队列项已有回执时）调用 `AttestOwnProofAsync`，把 `*.ownproof.json` 锚定到见证服务并写回 `witnessToken`；失败时抛给队列退避重试，只补做这一步，不回退已取得的 Up 回执 |
+| `SecRandom.Core.Tests/WitnessLiveTests.cs`（新增） | 仅在 `VERIRANDOM_WITNESS_LIVE=1` 时运行的真实服务冒烟测试：用内核生成一份可重放的 `DrawProof`（带链）POST 到 witness，校验回执绑定与 `chain.status = genesis`，再提交对应参考节点并校验 `server-own-anchor` |
+| `SecRandom.Core.Tests/WitnessReceiptKeySelectionTests.cs`（新增） | 回执密钥环规则：命名已发布密钥时只允许该密钥；无 `keyId` 或未知 `keyId` 时回退到全部受信密钥（旧公证回执仍可验）；并钉住 witness 常量 |
+| `SecRandom/Langs/SettingsPages/General/Verification/Resources*.resx` | `M_ModeConfirmLocal`、`S_AttestationUpload_D`、`C_ProofTrust_Server` 三语改为“本分支自建的见证服务（witness.yeyixiao.com）”；删除“未同意跨境须知时不可用”的过期描述（该项已不受跨境须知约束） |
+| `SecRandom/Langs/FirstRunOobe/Resources*.resx` | `VerificationNotice`、`C_AttestationBody` 三语改为见证服务；`C_CrossBorderBody` 三语把“抽取证明提交与服务端重放验证”从 SECTL 跨境功能清单中移除（正式公证仍在清单内） |
+| `SecRandom/Views/SettingsPages/General/VerificationSettingsPage.axaml.cs` | 抽取上传单选组不再按 `SectlTrafficPolicy.IsEgressAllowed` 置灰（普通证明的去处不是 SECTL）；同卡片内的补签提示保持隐藏。`SectlTrafficPolicy.IsAttestationUploadAllowed`（出境 + 选择）随之删除，只保留 `IsAttestationUploadSelected` |
+
+### 边界
+
+- **见证服务不是 SECTL 服务**：它由本分支自行部署，地址固定为 `witness.yeyixiao.com`，因此 `SectlEgressSwitch` 与跨境须知不阻断普通证明上传；但 `VerificationSettingsConfig.AttestationUpload` 仍是用户显式选择，`Unset` 永不上传。
+- **正式公证仍在 SECTL**：witness 目前没有 `POST /v1/notarizations`，`WitnessClient.NotarizeAsync` 只指向 `NotaryServiceUrl`，且仍由 `SectlTrafficPolicy.IsEgressAllowed` 把关。
+- **回执密钥选择是防降级的一部分**：回执声明了已发布 `keyId` 时，只允许用该密钥验证；`keyId` 缺失或未知才回退到全部受信密钥，保证早期 SECTL 公证回执仍能验证，同时新回执不能换钥冒充。
+- **参考链只是声明**：`witnessToken` 绑定参考节点自哈希，不改写 Up 链，也不进入 `WitnessClient.ComputeAttestedProofHash` 或匿名审计载荷。
+- **旧证明不回补**：启动时不扫描历史 `*.srproof.json`；只有进入 `attestation-queue.json` 的新抽取才会做参考节点上链。
+- **已知缺口**：witness 暂无公开的证明验证网页，设置页“打开验证网站”按钮仍指向 `https://fair.sectl.cn/`；如需面向普通证明的验证页，应在 witness 侧先行提供后再改按钮。
+
+### 验证
+
+- `SecRandom.Desktop` 与 `SecRandom.Core.Tests` 构建 0 错误。
+- `WitnessReceiptKeySelectionTests` 4/4 通过。
+- `WitnessLiveTests` 在 `VERIRANDOM_WITNESS_LIVE=1` 下对真实服务通过：普通证明被接受为 `genesis` 链头，参考节点被接受为 `server-own-anchor`，回执字段与本地证明一致。
+- 本机 Windows CNG 无法导入 P-256 SPKI（仓库既有 “EC unavailable” 基线），因此冒烟测试在本机退化为“读取回执载荷但不验签”；在 CNG 正常的机器上仍走 `VerifyToken` 完整验签路径。

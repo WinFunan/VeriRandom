@@ -50,7 +50,7 @@ The official GNU GPLv3 text controls. This acknowledgement does not require you 
   <data name="VerificationNotice" xml:space="preserve">
     <value>About verifiable draws
 
-1. Ordinary mode records the candidate pool, weights, rules, random material, and result. It can complete draws offline and save a locally reproducible proof; new draws are submitted to fair.sectl.cn for independent replay and signing when online. Offline or failed historical proofs are never automatically resent, but can be uploaded manually to the verification site after connectivity is restored. The signature reveals later proof-file tampering.
+1. Ordinary mode records the candidate pool, weights, rules, random material, and result. It can complete draws offline and save a locally reproducible proof; new draws are submitted to this fork's own witness service (witness.yeyixiao.com) for independent replay and signing when online. Offline or failed historical proofs are never automatically resent, but can be uploaded manually to the verification site after connectivity is restored. The signature reveals later proof-file tampering.
 
 2. Formal notarization mode first locks the anonymous candidate pool, weights, and rules at fair.sectl.cn. The server then generates random material, calculates the result, and stores an immutable official proof. Network disruption, outage, service unavailability, device failure, or other force majeure before final server evidence is returned never substitutes a local result or automatically changes mode. Once the server confirms the lock, the pool, rules, random material, and result cannot be replaced, supplemented, or recalculated during that draw.
 
@@ -108,7 +108,7 @@ The official GNU GPLv3 text controls. This acknowledgement does not require you 
     <value>Cross-border data transfer notice</value>
   </data>
   <data name="C_CrossBorderBody" xml:space="preserve">
-    <value>Some optional features of this software transfer data to SecRandom and SECTL servers, which are located outside mainland China (SECTL's current service node is in Adelsdorf, Bavaria, Germany; see SECTL's own disclosure for the address), so enabling them constitutes a cross-border transfer of personal information. The features involved are proof submission and server-side replay verification, formal notarization, online-status and usage-count reporting, version-usage reporting, SECTL account sign-in with its heartbeat, and account cloud backup. Transferred data is de-identified and limited to what is necessary, such as the proof digest, a device identifier, the version, and the device type; it contains no roster, name, student number, or draw result. If your jurisdiction imposes additional requirements on cross-border transfers of personal information, confirm compliance yourself before enabling them</value>
+    <value>Some optional features of this software transfer data to SecRandom and SECTL servers, which are located outside mainland China (SECTL's current service node is in Adelsdorf, Bavaria, Germany; see SECTL's own disclosure for the address), so enabling them constitutes a cross-border transfer of personal information. The features involved are formal notarization, online-status and usage-count reporting, version-usage reporting, SECTL account sign-in with its heartbeat, and account cloud backup. Transferred data is de-identified and limited to what is necessary, such as the proof digest, a device identifier, the version, and the device type; it contains no roster, name, student number, or draw result. If your jurisdiction imposes additional requirements on cross-border transfers of personal information, confirm compliance yourself before enabling them</value>
   </data>
   <data name="C_CrossBorderOptionalNote" xml:space="preserve">
     <value>(Optional) This acknowledgement is not required during first-run setup. If you leave it unticked, every feature that could send data to SECTL servers is forcibly disabled, including SECTL account sign-in and account cloud backup. You can sign it later when you actually need those features, and that late sign-off must go through a confirmation dialog</value>
@@ -126,7 +126,7 @@ The official GNU GPLv3 text controls. This acknowledgement does not require you 
     <value>Submit for signature verification after a draw</value>
   </data>
   <data name="C_AttestationBody" xml:space="preserve">
-    <value>After an ordinary draw completes, its proof can be submitted automatically to SECTL servers for signing and server-side replay verification. A submission sends only the proof digest and the anonymous audit payload, never a roster or a result. This option has no default: you must choose it actively, and nothing is submitted while it is unchosen</value>
+    <value>After an ordinary draw completes, its proof can be submitted automatically to this fork's own witness service (witness.yeyixiao.com) for signing and server-side replay verification. A submission sends only the proof digest and the anonymous audit payload, never a roster or a result. This option has no default: you must choose it actively, and nothing is submitted while it is unchosen</value>
   </data>
   <data name="O_AttestationOn" xml:space="preserve">
     <value>Submit: request signing and replay verification automatically after a draw</value>
