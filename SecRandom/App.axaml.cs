@@ -87,6 +87,7 @@ using SecRandom.Services.Profiles;
 using SecRandom.Services.RosterTransfer;
 using SecRandom.Services.Ipc;
 using SecRandom.Services.ImportExport;
+using SecRandom.Services.Integration;
 using SecRandom.Services.FirstRun;
 using SecRandom.Services.Feedback;
 using SecRandom.Services.Linkage;
@@ -174,9 +175,51 @@ public partial class App : Application
     private StyleInclude? _reducedMotionStyles;
     private FloatingWindowSettingsConfig? _observedFloatingWindowSettings;
     private bool _observesFloatingWindowConfigHandler;
+
+    private static bool _syncingFloatingWindowVisibility;
+    private static readonly List<QuickPickWindowSnapshot> _quickPickSuppressedWindows = [];
+    private static readonly HashSet<FloatingWindow> _quickPickVisibilityIntentChanges = [];
+    private static bool _floatingWindowsSuppressedForQuickPick;
+    private static int _quickPickSuppressionRevision;
+    private static readonly HashSet<string> _integrationLinkageLeases = new(StringComparer.Ordinal);
+    private static readonly List<FloatingWindow> _integrationSuppressedWindows = [];
+    private static bool _timerSurfaceSuppressesMainWindow;
+    private static readonly List<Window> _timerSurfaceSuppressedWindows = [];
+
+    private sealed record QuickPickWindowSnapshot(FloatingWindow Window, bool WasVisible, bool WantedVisible);
+
     public new static App Current => (Application.Current as App)!;
     internal bool IsStopping => _isStopping;
     public static bool IsDesktop;
+
+    /// <summary>首次引导是否正在进行中（v2 自动化管道据此拒绝自动化命令）。</summary>
+    public bool IsOobeActive => _isOobeActive;
+
+    /// <summary>保存集成通道前在设置/主/悬浮窗口中任选一个可见根窗口弹出确认。</summary>
+    internal async Task<bool?> ConfirmIntegrationChannelAsync(IntegrationChannel channel)
+    {
+        var root = _settingsWindow as TopLevel ?? _mainWindow as TopLevel ?? _floatingWindow as TopLevel;
+        if (root is null)
+            return null;
+
+        var resources = Langs.SettingsPages.Linkage.Resources.ResourceManager;
+        var culture = Langs.SettingsPages.Linkage.Resources.Culture;
+        var content = string.Format(
+            System.Globalization.CultureInfo.CurrentCulture,
+            resources.GetString("M_IntegrationApprovalContent", culture)
+                ?? "Allow {0} ({1}) to receive draw results?",
+            channel.DisplayName,
+            channel.AppId);
+        var result = await new FAContentDialog
+        {
+            Title = resources.GetString("M_IntegrationApprovalTitle", culture) ?? "Save integration channel",
+            Content = content,
+            PrimaryButtonText = resources.GetString("C_Confirm", culture) ?? "Confirm",
+            CloseButtonText = resources.GetString("C_Cancel", culture) ?? "Cancel",
+            DefaultButton = FAContentDialogButton.Close
+        }.ShowAsync(root);
+        return result == FAContentDialogResult.Primary;
+    }
 
     public TopLevel GetRootWindow()
     {
@@ -808,6 +851,151 @@ public partial class App : Application
     {
         foreach (var window in FloatingWindows())
             window.Hide();
+    }
+
+    /// <summary>当前用于显示提示的悬浮窗：优先可见的主窗，否则副窗。</summary>
+    internal static FloatingWindow? FloatingWindowForNotice =>
+        _floatingWindow is { IsVisible: true } primary ? primary : _secondaryFloatingWindow;
+
+    /// <summary>一侧被拖动时，让另一侧收起，同屏只保留一个展开态。</summary>
+    internal static void NotifyFloatingWindowInteraction(FloatingWindow source)
+    {
+        foreach (var window in FloatingWindows())
+        {
+            if (!ReferenceEquals(window, source))
+                window.RequestAutoDock();
+        }
+    }
+
+    /// <summary>
+    ///     长按快速抽取开始时先收起另一侧悬浮窗：抽取面板只指向一侧，另一侧若还展开，
+    ///     用户按下的位置就可能落在被收起的那一侧。
+    /// </summary>
+    internal static void NotifyQuickPickStarted(FloatingWindow source)
+    {
+        if (_floatingWindowsSuppressedForQuickPick)
+            return;
+
+        _floatingWindowsSuppressedForQuickPick = true;
+        ++_quickPickSuppressionRevision;
+        _quickPickSuppressedWindows.Clear();
+        _quickPickVisibilityIntentChanges.Clear();
+        _syncingFloatingWindowVisibility = true;
+        try
+        {
+            foreach (var window in FloatingWindows())
+            {
+                if (ReferenceEquals(window, source))
+                    continue;
+
+                var snapshot = new QuickPickWindowSnapshot(
+                    window,
+                    window.IsVisible,
+                    window.UserWantsVisible);
+                _quickPickSuppressedWindows.Add(snapshot);
+                if (snapshot.WasVisible)
+                    window.Hide();
+            }
+        }
+        finally
+        {
+            _syncingFloatingWindowVisibility = false;
+        }
+    }
+
+    /// <summary>快速抽取结束后把刚才收起的另一侧恢复回原样。</summary>
+    internal static void NotifyQuickPickFinished(FloatingWindow source)
+    {
+        if (!_floatingWindowsSuppressedForQuickPick)
+            return;
+
+        var restore = _quickPickSuppressedWindows.ToArray();
+        _quickPickSuppressedWindows.Clear();
+        var suppressionRevision = _quickPickSuppressionRevision;
+
+        _syncingFloatingWindowVisibility = true;
+        try
+        {
+            foreach (var snapshot in restore)
+            {
+                var window = snapshot.Window;
+                // 用户自己改过可见性，或该窗口本就因课程联动隐藏时，不做恢复。
+                if (window.IsVisible
+                    || !snapshot.WantedVisible
+                    || _quickPickVisibilityIntentChanges.Contains(window)
+                    || window.IsHiddenByCourseLinkage)
+                    continue;
+
+                RestoreWithoutActivating(window);
+            }
+        }
+        finally
+        {
+            _syncingFloatingWindowVisibility = false;
+            Dispatcher.UIThread.Post(
+                () =>
+                {
+                    if (suppressionRevision != _quickPickSuppressionRevision)
+                        return;
+
+                    _quickPickVisibilityIntentChanges.Clear();
+                    _floatingWindowsSuppressedForQuickPick = false;
+                },
+                DispatcherPriority.Render);
+        }
+    }
+
+    internal static void NotifyQuickPickVisibilityIntentChanged(FloatingWindow window, bool visible)
+    {
+        if (!_floatingWindowsSuppressedForQuickPick)
+            return;
+
+        var snapshot = _quickPickSuppressedWindows.FirstOrDefault(
+            item => ReferenceEquals(item.Window, window));
+        if (snapshot is null)
+            return;
+
+        if (snapshot.WantedVisible == visible)
+            _quickPickVisibilityIntentChanges.Remove(window);
+        else
+            _quickPickVisibilityIntentChanges.Add(window);
+    }
+
+    /// <summary>集成侧申请独占：暂时收起当前可见的悬浮窗。</summary>
+    public static void AcquireIntegrationLinkage(string leaseId)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_integrationLinkageLeases.Add(leaseId) || _integrationLinkageLeases.Count != 1)
+                return;
+
+            _integrationSuppressedWindows.Clear();
+            foreach (var window in FloatingWindows())
+            {
+                if (!window.IsVisible)
+                    continue;
+                _integrationSuppressedWindows.Add(window);
+                window.Hide();
+            }
+        });
+    }
+
+    /// <summary>集成侧释放独占：把之前收起的悬浮窗恢复到申请前的状态。</summary>
+    public static void ReleaseIntegrationLinkage(string leaseId)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!_integrationLinkageLeases.Remove(leaseId) || _integrationLinkageLeases.Count != 0)
+                return;
+
+            var restore = _integrationSuppressedWindows.ToArray();
+            _integrationSuppressedWindows.Clear();
+            foreach (var window in restore)
+            {
+                if (!window.IsVisible && window.UserWantsVisible && !window.IsHiddenByCourseLinkage)
+                    RestoreWithoutActivating(window);
+            }
+        });
     }
 
     /// <summary>
@@ -2198,9 +2386,9 @@ public partial class App : Application
         }
     }
 
-    public async void Restart()
+    public async void Restart(IEnumerable<string>? arguments = null)
     {
-        var startInfos = CrashRecoveryRuntime.CreateRestartStartInfos([]);
+        var startInfos = CrashRecoveryRuntime.CreateRestartStartInfos(arguments ?? []);
 
         TrySaveConfigForCrashRecovery();
         SingleInstanceService.Instance.Dispose();
@@ -2604,6 +2792,110 @@ public partial class App : Application
 
     public static void ShowMainWindow() => ShowMainWindow(null);
 
+    #region Windows
+
+    /// <summary>
+    ///     证明演示期间锁定所有桌面窗口：快照只保存在内存里，结束时按原样恢复可见性、几何和置顶状态，
+    ///     不写入任何配置。
+    /// </summary>
+    internal static IDisposable EnterProofPlayback(string pageId)
+    {
+        var windows = _desktopLifetime?.Windows
+            .ToArray() ?? [];
+        var originalPageId = MainView.Current?.ViewModel.SelectedPageInfo?.Id;
+        var snapshots = windows.Select(window => new ProofPlaybackWindowSnapshot(
+            window,
+            window.IsVisible,
+            window.IsEnabled,
+            window.Topmost,
+            window.WindowState,
+            window.Position,
+            window.Width,
+            window.Height)).ToArray();
+
+        return new ProofPlaybackScope(
+            snapshots,
+            originalPageId,
+            hadMainWindow: _mainWindow is not null);
+    }
+
+    /// <summary>
+    ///     把已创建的主视图切到证明所在的页面并锁住桌面窗口。快照在主窗显示之前拍摄，
+    ///     因此演示结束后临时创建的主窗会被关掉。
+    /// </summary>
+    internal static void ActivateProofPlayback(string pageId)
+    {
+        MainView.Current?.SelectNavigationItemById(pageId);
+        if (_mainWindow is { } mainWindow)
+        {
+            mainWindow.Show();
+            mainWindow.WindowState = WindowState.Normal;
+            mainWindow.Topmost = true;
+            mainWindow.IsEnabled = false;
+            mainWindow.Activate();
+        }
+
+        foreach (var window in _desktopLifetime?.Windows.ToArray() ?? [])
+        {
+            window.IsEnabled = false;
+            window.Topmost = true;
+            if (!ReferenceEquals(window, _mainWindow) && window.IsVisible)
+                window.Hide();
+        }
+    }
+
+    private sealed record ProofPlaybackWindowSnapshot(
+        Window Window,
+        bool IsVisible,
+        bool IsEnabled,
+        bool Topmost,
+        WindowState WindowState,
+        PixelPoint Position,
+        double Width,
+        double Height);
+
+    private sealed class ProofPlaybackScope(
+        ProofPlaybackWindowSnapshot[] snapshots,
+        string? originalPageId,
+        bool hadMainWindow) : IDisposable
+    {
+        private bool _disposed;
+
+        public void Dispose()
+        {
+            if (_disposed)
+                return;
+
+            _disposed = true;
+            if (!hadMainWindow && _mainWindow is { } temporaryMainWindow)
+                temporaryMainWindow.Close();
+
+            if (originalPageId is not null)
+                MainView.Current?.SelectNavigationItemById(originalPageId);
+            foreach (var snapshot in snapshots)
+            {
+                var window = snapshot.Window;
+                window.IsEnabled = snapshot.IsEnabled;
+                window.Topmost = snapshot.Topmost;
+                window.WindowState = snapshot.WindowState;
+                window.Width = snapshot.Width;
+                window.Height = snapshot.Height;
+                if (snapshot.IsVisible && !window.IsVisible)
+                    window.Show();
+                else if (!snapshot.IsVisible && window.IsVisible)
+                    window.Hide();
+
+                if (window.PlatformImpl is not null)
+                    window.Position = snapshot.Position;
+            }
+        }
+    }
+
+    #endregion
+
+    /// <summary>主窗口当前是否可见（IPC 的 <c>state.windows</c> 读取真实状态）。</summary>
+    public static bool IsMainWindowVisible => _mainWindow is { IsVisible: true };
+
     public static void ShowMainWindow(string? pageId)
     {
         ObserveTask(ShowMainWindowCoreAsync(pageId), "Failed to show main window.");
@@ -2808,6 +3100,66 @@ public partial class App : Application
         Current.RefreshTrayWindowMenuItems();
     }
 
+    /// <summary>悬浮窗是否被用户设为显示（课程联动隐藏不影响这里的结果）。</summary>
+    public static bool IsFloatingWindowVisible => _floatingWindow is { UserWantsVisible: true };
+
+    internal static void NotifyTimerSurfaceEntered()
+    {
+        if (_timerSurfaceSuppressesMainWindow)
+            return;
+
+        _timerSurfaceSuppressesMainWindow = true;
+        _timerSurfaceSuppressedWindows.Clear();
+        _syncingFloatingWindowVisibility = true;
+        try
+        {
+            foreach (var window in FloatingWindows().Cast<Window>().Append(_mainWindow))
+            {
+                if (window is null || !window.IsVisible)
+                    continue;
+
+                _timerSurfaceSuppressedWindows.Add(window);
+                window.Hide();
+            }
+        }
+        finally
+        {
+            _syncingFloatingWindowVisibility = false;
+        }
+    }
+
+    internal static void NotifyTimerSurfaceExited()
+    {
+        if (!_timerSurfaceSuppressesMainWindow)
+            return;
+
+        _timerSurfaceSuppressesMainWindow = false;
+        var restore = _timerSurfaceSuppressedWindows.ToArray();
+        _timerSurfaceSuppressedWindows.Clear();
+        if (Current.IsStopping)
+            return;
+
+        _syncingFloatingWindowVisibility = true;
+        try
+        {
+            foreach (var window in restore)
+            {
+                if (window is MainWindow mainWindow && !ReferenceEquals(_mainWindow, mainWindow))
+                    continue;
+                if (window is FloatingWindow floatingWindow
+                    && (!FloatingWindows().Contains(floatingWindow) || !floatingWindow.UserWantsVisible))
+                    continue;
+
+                RestoreWithoutActivating(window);
+            }
+        }
+        finally
+        {
+            _syncingFloatingWindowVisibility = false;
+        }
+    }
+
+
     public static void ShowSettingsWindow() => ShowSettingsWindow(null);
 
     public static void ShowSettingsWindow(string? pageId)
@@ -2918,9 +3270,9 @@ public partial class App : Application
         }
     }
 
-    public static void ShowQuickDrawWindow()
+    public static void ShowQuickDrawWindow(int count = 1, FloatingWindow? noticeAnchor = null)
     {
-        ObserveTask(ShowQuickDrawWindowAsync(), "Quick draw window action failed.");
+        ObserveTask(ShowQuickDrawWindowAsync(count, noticeAnchor), "Quick draw window action failed.");
     }
 
     public static void ShowQuickDrawNotificationWindow(
@@ -3024,7 +3376,7 @@ public partial class App : Application
         return IAppHost.TryGetService<IForegroundWindowService>()?.Capture();
     }
 
-    private static async Task ShowQuickDrawWindowAsync()
+    private static async Task ShowQuickDrawWindowAsync(int count = 1, FloatingWindow? noticeAnchor = null)
     {
         TelemetryRuntimeService? telemetry = IAppHost.TryGetService<TelemetryRuntimeService>();
         using var transaction = telemetry?.StartTransaction("ui.quick_draw_window", "ui.navigation");
@@ -3033,6 +3385,15 @@ public partial class App : Application
         {
             _quickDrawNotificationSettings = null;
             var quickDraw = IAppHost.GetService<QuickDrawPageViewModel>();
+
+            // 冷却期内直接给出提示，不进入抽取流程，也不闪一下取景窗。
+            if (!quickDraw.IsDrawing && quickDraw.IsCoolingDown)
+            {
+                quickDraw.ShowCooldownNotice(message => DesktopDrawNotice.Show(message, noticeAnchor));
+                transaction?.Finish(SpanStatus.Ok);
+                return;
+            }
+
             quickDraw.ClearNotificationPresentation();
 
             // Both of these must run before anything of ours can take the foreground: the authorization prompt
@@ -3041,7 +3402,11 @@ public partial class App : Application
             QuickDrawBeaconPrefetch();
             _quickDrawForegroundTarget = CaptureQuickDrawForegroundTarget();
 
-            if (!quickDraw.IsDrawing && !await quickDraw.AuthorizeTriggeredDrawAsync())
+            if (!quickDraw.IsDrawing && !await quickDraw.AuthorizeTriggeredDrawAsync(
+                    onBlocked: (gate, detail) => quickDraw.ShowDrawAuthorizationNotice(
+                        gate,
+                        detail,
+                        message => DesktopDrawNotice.Show(message, noticeAnchor))))
             {
                 _quickDrawForegroundTarget = null;
                 transaction?.Finish(SpanStatus.PermissionDenied);
@@ -3057,13 +3422,13 @@ public partial class App : Application
                 _quickDrawForegroundTarget = null;
                 HideQuickDrawNotificationWindow();
                 if (!quickDraw.IsDrawing)
-                    await quickDraw.StartAuthorizedTriggeredDrawAsync();
+                    await quickDraw.StartAuthorizedTriggeredDrawAsync(count);
                 transaction?.Finish(SpanStatus.Ok);
                 return;
             }
 
             if (!quickDraw.IsDrawing)
-                await quickDraw.StartAuthorizedTriggeredDrawAsync();
+                await quickDraw.StartAuthorizedTriggeredDrawAsync(count);
             transaction?.Finish(SpanStatus.Ok);
         }
         catch (Exception ex)

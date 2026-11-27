@@ -47,7 +47,9 @@ public sealed class VerificationDrawCoordinator(
         Guid? parentProofId = null,
         string courseName = "",
         string? historyGroup = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DrawMode? drawModeOverride = null,
+        string? channel = null)
     {
         var verificationMode = configHandler.Data.General.Verification.Mode;
         var includeInternalRules = verificationMode != VerificationMode.FormalNotarized;
@@ -55,7 +57,8 @@ public sealed class VerificationDrawCoordinator(
         VerificationDrawInput input;
         try
         {
-            input = drawEngine.CreateStudentVerificationInput(count, candidates, drawSettingsType, courseName, includeInternalRules, rosterDigest, historyGroup);
+            input = drawEngine.CreateStudentVerificationInput(count, candidates, drawSettingsType, courseName,
+                includeInternalRules, rosterDigest, historyGroup, drawModeOverride);
         }
         catch (NoEligibleCandidatesException exception)
         {
