@@ -6,8 +6,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using MiniExcelLibs;
 using QRCoder;
-using SecRandom.Core.Services.Config;
-using SecRandom.Services.Consent;
+using SecRandom.Core.Services.Security.Fido2;
+using SecRandom.Services.RosterTransfer.Relay;
 
 namespace SecRandom.Services.RosterTransfer;
 
@@ -31,14 +31,13 @@ public sealed record RosterCloudTransferInfo(
 public sealed record RosterSyncImportResult(RosterTransferDocument Document, string FileName);
 
 /// <summary>
-/// Encrypts device-transfer archives locally and uploads only the encrypted archive to SecRandom Sync.
+/// Encrypts device-transfer archives locally and uploads only the encrypted archive to the self-hosted sync relay.
 /// </summary>
-public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigHandler configHandler)
+public sealed class RosterSyncTransferService(
+    IHttpClientFactory httpClientFactory,
+    ISyncRelayEndpointStore endpointStore)
 {
-    public const string PublicUrl = "https://secrandom-sync.sectl.cn";
-    private const int SessionCodeLength = 12;
-    private const int Pbkdf2Iterations = 600_000;
-    private const string SessionAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private const string HttpClientName = "sync-relay";
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
     public async Task<RosterCloudTransferInfo> CreateAsync(
@@ -53,7 +52,7 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         if (mode == RosterCloudTransferMode.OfflineQr)
             throw new ArgumentException("Offline QR transfer is local to the desktop client", nameof(mode));
 
-        EnsureEgressAllowed();
+        EnsureConfigured();
 
         if (contentType != SyncTransferContentType.Roster)
             throw new ArgumentOutOfRangeException(nameof(contentType), "Roster exports must use the roster content type.");
@@ -77,7 +76,7 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         if (mode == RosterCloudTransferMode.OfflineQr)
             throw new ArgumentException("Offline QR transfer is local to the desktop client", nameof(mode));
 
-        EnsureEgressAllowed();
+        EnsureConfigured();
 
         SyncTransferLimits.EnsurePayloadSize(package.Content.LongLength, "source file");
         var archive = await Task.Run(() => CreateFileArchive(package), cancellationToken);
@@ -92,57 +91,61 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         CancellationToken cancellationToken)
     {
         SyncTransferLimits.EnsurePayloadSize(archive.LongLength, "transfer archive");
-        var salt = RandomNumberGenerator.GetBytes(16);
-        var nonce = RandomNumberGenerator.GetBytes(12);
-        var keyMaterial = mode == RosterCloudTransferMode.QuickQr
-            ? RandomNumberGenerator.GetBytes(32)
-            : Encoding.UTF8.GetBytes(CreateSessionCode());
-        var normalizedSessionCode = mode == RosterCloudTransferMode.SessionCode
-            ? Encoding.UTF8.GetString(keyMaterial)
-            : null;
-        var key = mode == RosterCloudTransferMode.QuickQr
-            ? keyMaterial
-            : Rfc2898DeriveBytes.Pbkdf2(keyMaterial, salt, Pbkdf2Iterations, HashAlgorithmName.SHA256, 32);
-        var ciphertext = new byte[archive.Length];
-        var tag = new byte[16];
-        using (var aes = new AesGcm(key, tag.Length))
-            aes.Encrypt(nonce, archive, ciphertext, tag);
+        var baseUri = RequireBaseUri();
+        var contentTypeName = ContentTypeName(contentType);
+        RelayEnvelope envelope;
+        byte[]? quickKey = null;
+        string? sessionCode = null;
+        if (mode == RosterCloudTransferMode.QuickQr)
+        {
+            quickKey = RelayEnvelopeCrypto.CreateMasterKey();
+            envelope = RelayEnvelopeCrypto.Encrypt(archive, quickKey, contentTypeName);
+        }
+        else
+        {
+            sessionCode = RelaySessionCode.Create();
+            var context = RelaySessionCode.HashBytes(sessionCode);
+            envelope = await RelayEnvelopeCrypto.EncryptWithPasswordAsync(
+                    archive, sessionCode, contentTypeName, context, cancellationToken: cancellationToken)
+                .ConfigureAwait(false);
+        }
 
-        var envelope = new RosterSyncEnvelope(
-            "secrandom-sync-envelope/v1",
-            "aes-256-gcm",
-            mode == RosterCloudTransferMode.QuickQr ? "raw" : "pbkdf2-sha256",
-            mode == RosterCloudTransferMode.QuickQr ? null : Pbkdf2Iterations,
-            Base64Url(salt),
-            Base64Url(nonce),
-            Base64Url(tag),
-            Base64Url(ciphertext));
+        var ciphertext = Base64Url.Decode(envelope.Ciphertext);
         var payload = JsonSerializer.SerializeToUtf8Bytes(envelope, JsonOptions);
         SyncTransferLimits.EnsurePayloadSize(payload.LongLength, "encrypted transfer");
-        var sessionCodeHash = normalizedSessionCode is null ? null : Sha256Hex(normalizedSessionCode);
-        var createRequest = new RosterSyncCreateRequest(
+        var createRequest = new RelayCreateRequest(
             mode == RosterCloudTransferMode.QuickQr ? "quick" : "session",
-            payload.LongLength,
-            Convert.ToHexString(SHA256.HashData(payload)),
-            sessionCodeHash,
-            ContentTypeName(contentType));
-        using var createResponse = await httpClient.PostAsJsonAsync("v1/transfers", createRequest, JsonOptions, cancellationToken);
-        await EnsureSuccessAsync(createResponse, cancellationToken);
-        var created = await createResponse.Content.ReadFromJsonAsync<RosterSyncCreateResponse>(JsonOptions, cancellationToken)
-            ?? throw new InvalidOperationException("Sync service returned an empty transfer response");
+            contentTypeName,
+            ciphertext.LongLength,
+            Convert.ToHexString(SHA256.HashData(ciphertext)).ToLowerInvariant(),
+            sessionCode is null ? null : RelaySessionCode.HashHex(sessionCode));
+
+        using var client = httpClientFactory.CreateClient(HttpClientName);
+        using var createResponse = await client.PostAsJsonAsync(
+                new Uri(baseUri, "v1/transfers"), createRequest, JsonOptions, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureSuccessAsync(createResponse, cancellationToken).ConfigureAwait(false);
+        var created = await createResponse.Content
+                          .ReadFromJsonAsync<RelayCreateResponse>(JsonOptions, cancellationToken)
+                          .ConfigureAwait(false)
+                      ?? throw new InvalidOperationException("Sync relay returned an empty transfer response");
 
         try
         {
             using var payloadContent = new ByteArrayContent(payload);
             payloadContent.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/json");
             payloadContent.Headers.ContentLength = payload.LongLength;
-            using var uploadRequest = new HttpRequestMessage(HttpMethod.Put, $"v1/transfers/{Uri.EscapeDataString(created.Id)}/payload")
+            using var uploadRequest = new HttpRequestMessage(
+                HttpMethod.Put,
+                new Uri(baseUri, $"v1/transfers/{Uri.EscapeDataString(created.Id)}/payload"))
             {
                 Content = payloadContent
             };
-            uploadRequest.Headers.Add("X-SecRandom-Upload-Token", created.UploadToken);
-            using var uploadResponse = await httpClient.SendAsync(uploadRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-            await EnsureSuccessAsync(uploadResponse, cancellationToken);
+            uploadRequest.Headers.Add("X-VeriRandom-Upload-Token", created.UploadToken);
+            using var uploadResponse = await client
+                .SendAsync(uploadRequest, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .ConfigureAwait(false);
+            await EnsureSuccessAsync(uploadResponse, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -150,19 +153,19 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
                 created.ExpiresAt, payload.LongLength, recordCount);
             try
             {
-                await RevokeAsync(incompleteTransfer, CancellationToken.None);
+                await RevokeAsync(incompleteTransfer, CancellationToken.None).ConfigureAwait(false);
             }
             catch
             {
-                // The service retains its short expiry as the last-resort cleanup path.
+                // The relay retains its short expiry as the last-resort cleanup path.
             }
             throw;
         }
 
         var pairingUrl = mode == RosterCloudTransferMode.QuickQr
-            ? $"{PublicUrl}/#t={Uri.EscapeDataString(created.Id)}&k={Uri.EscapeDataString(Base64Url(keyMaterial))}"
+            ? $"{baseUri.GetLeftPart(UriPartial.Path).TrimEnd('/')}/#t={Uri.EscapeDataString(created.Id)}&k={Uri.EscapeDataString(Base64Url.Encode(quickKey!))}"
             : null;
-        return new RosterCloudTransferInfo(mode, created.Id, created.UploadToken, pairingUrl, normalizedSessionCode,
+        return new RosterCloudTransferInfo(mode, created.Id, created.UploadToken, pairingUrl, sessionCode,
             created.ExpiresAt, payload.LongLength, recordCount);
     }
 
@@ -170,72 +173,96 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
     {
         if (string.IsNullOrWhiteSpace(transfer.TransferId) || string.IsNullOrWhiteSpace(transfer.UploadToken))
             return;
-        // Cleanup must never open a connection the user forbade; the short-lived transfer simply expires.
-        if (!SectlTrafficPolicy.IsEgressAllowed(configHandler))
+        // Cleanup is best-effort and must never resurrect a channel the user just unconfigured; the relay's
+        // short expiry is the fallback.
+        if (!TryGetBaseUri(out var baseUri))
             return;
-        using var request = new HttpRequestMessage(HttpMethod.Delete, $"v1/transfers/{Uri.EscapeDataString(transfer.TransferId)}");
-        request.Headers.Add("X-SecRandom-Upload-Token", transfer.UploadToken);
-        using var response = await httpClient.SendAsync(request, cancellationToken);
+        using var client = httpClientFactory.CreateClient(HttpClientName);
+        using var request = new HttpRequestMessage(HttpMethod.Delete,
+            new Uri(baseUri, $"v1/transfers/{Uri.EscapeDataString(transfer.TransferId)}"));
+        request.Headers.Add("X-VeriRandom-Upload-Token", transfer.UploadToken);
+        using var response = await client.SendAsync(request, cancellationToken).ConfigureAwait(false);
         if (!response.IsSuccessStatusCode && response.StatusCode != System.Net.HttpStatusCode.NotFound)
-            await EnsureSuccessAsync(response, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>
-    ///     SecRandom Sync is one of the SECTL-hosted channels, so it obeys the same device refusal as every other
-    ///     one. Offline QR stays available because it never leaves the room.
+    ///     The relay address is user-owned infrastructure (like the control-plane address), so it is not gated by
+    ///     the SECTL egress switch. An unconfigured address simply disables the two cloud transports; the offline
+    ///     QR path never leaves the room and stays available.
     /// </summary>
-    private void EnsureEgressAllowed()
+    private void EnsureConfigured()
     {
-        if (!SectlTrafficPolicy.IsEgressAllowed(configHandler))
-            throw new InvalidOperationException("SECTL 联网已被禁用，SecRandom Sync 云端传输不可用");
+        if (!TryGetBaseUri(out _))
+            throw new InvalidOperationException("尚未配置名单传输中继地址（设置 · 通用 · 备份），二维码与会话码传输不可用");
+    }
+
+    private Uri RequireBaseUri() => TryGetBaseUri(out var baseUri)
+        ? baseUri
+        : throw new InvalidOperationException("尚未配置名单传输中继地址（设置 · 通用 · 备份），二维码与会话码传输不可用");
+
+    private bool TryGetBaseUri(out Uri baseUri)
+    {
+        baseUri = null!;
+        var current = endpointStore.Current;
+        if (!SyncRelayEndpointPolicy.TryValidate(current, out var normalized, out _)
+            || string.IsNullOrWhiteSpace(normalized))
+            return false;
+        baseUri = new Uri(normalized + "/", UriKind.Absolute);
+        return true;
     }
 
     public async Task<RosterSyncImportResult> ImportQuickAsync(string pairingUrl, CancellationToken cancellationToken = default)
     {
-        EnsureEgressAllowed();
+        var baseUri = RequireBaseUri();
         if (!TryParseQuickPairing(pairingUrl, out var transferId, out var key))
-            throw new InvalidDataException("The QR code is not a SecRandom quick-transfer pairing code.");
+            throw new InvalidDataException("The QR code is not a quick-transfer pairing code.");
 
-        return DecryptRosterArchive(await DownloadEnvelopeAsync(transferId, cancellationToken), key);
+        var envelope = await DownloadEnvelopeAsync(baseUri, transferId, cancellationToken).ConfigureAwait(false);
+        return await DecryptRosterArchiveAsync(envelope, key, null, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<RosterSyncImportResult> ImportSessionAsync(string sessionCode, CancellationToken cancellationToken = default)
     {
-        EnsureEgressAllowed();
-        var normalizedCode = NormalizeSessionCode(sessionCode);
-        if (normalizedCode.Length != SessionCodeLength)
-            throw new InvalidDataException("The session code must contain 12 letters or digits.");
-
-        using var response = await httpClient.PostAsJsonAsync("v1/sessions/resolve",
-            new RosterSyncResolveSessionRequest(Sha256Hex(normalizedCode)), JsonOptions, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        return DecryptRosterArchive(await ReadEnvelopeAsync(response.Content, cancellationToken),
-            Encoding.UTF8.GetBytes(normalizedCode));
+        var (envelope, normalizedCode) = await ResolveSessionAsync(sessionCode, cancellationToken).ConfigureAwait(false);
+        return await DecryptRosterArchiveAsync(envelope, null, normalizedCode, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<SyncTransferImportResult> ImportQuickPackageAsync(string pairingUrl,
         CancellationToken cancellationToken = default)
     {
-        EnsureEgressAllowed();
+        var baseUri = RequireBaseUri();
         if (!TryParseQuickPairing(pairingUrl, out var transferId, out var key))
-            throw new InvalidDataException("The QR code is not a SecRandom quick-transfer pairing code.");
+            throw new InvalidDataException("The QR code is not a quick-transfer pairing code.");
 
-        return DecryptFileArchive(await DownloadEnvelopeAsync(transferId, cancellationToken), key);
+        var envelope = await DownloadEnvelopeAsync(baseUri, transferId, cancellationToken).ConfigureAwait(false);
+        return await DecryptFileArchiveAsync(envelope, key, null, cancellationToken).ConfigureAwait(false);
     }
 
     public async Task<SyncTransferImportResult> ImportSessionPackageAsync(string sessionCode,
         CancellationToken cancellationToken = default)
     {
-        EnsureEgressAllowed();
-        var normalizedCode = NormalizeSessionCode(sessionCode);
-        if (normalizedCode.Length != SessionCodeLength)
+        var (envelope, normalizedCode) = await ResolveSessionAsync(sessionCode, cancellationToken).ConfigureAwait(false);
+        return await DecryptFileArchiveAsync(envelope, null, normalizedCode, cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task<(RelayEnvelope Envelope, string NormalizedCode)> ResolveSessionAsync(string sessionCode,
+        CancellationToken cancellationToken)
+    {
+        var baseUri = RequireBaseUri();
+        var normalizedCode = RelaySessionCode.Normalize(sessionCode);
+        if (!RelaySessionCode.IsValid(normalizedCode))
             throw new InvalidDataException("The session code must contain 12 letters or digits.");
 
-        using var response = await httpClient.PostAsJsonAsync("v1/sessions/resolve",
-            new RosterSyncResolveSessionRequest(Sha256Hex(normalizedCode)), JsonOptions, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        return DecryptFileArchive(await ReadEnvelopeAsync(response.Content, cancellationToken),
-            Encoding.UTF8.GetBytes(normalizedCode));
+        using var client = httpClientFactory.CreateClient(HttpClientName);
+        using var response = await client.PostAsJsonAsync(
+                new Uri(baseUri, "v1/sessions/resolve"),
+                new RelayResolveSessionRequest(RelaySessionCode.HashHex(normalizedCode)),
+                JsonOptions,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+        return (await ReadEnvelopeAsync(response.Content, cancellationToken).ConfigureAwait(false), normalizedCode);
     }
 
     public static byte[] CreatePairingQrPng(string pairingUrl)
@@ -245,10 +272,9 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         return new PngByteQRCode(data).GetGraphic(8);
     }
 
-    public static string NormalizeSessionCode(string? code) => new(code?.Where(char.IsLetterOrDigit)
-        .Select(char.ToUpperInvariant).ToArray() ?? []);
+    public static string NormalizeSessionCode(string? code) => RelaySessionCode.Normalize(code);
 
-    public static string FormatSessionCode(string code) => NormalizeSessionCode(code);
+    public static string FormatSessionCode(string code) => RelaySessionCode.Format(code);
 
     public static string ContentTypeName(SyncTransferContentType contentType) => contentType switch
     {
@@ -258,16 +284,6 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         SyncTransferContentType.TextLibrary => "text-library",
         _ => throw new ArgumentOutOfRangeException(nameof(contentType))
     };
-
-    private static string CreateSessionCode()
-    {
-        Span<byte> random = stackalloc byte[SessionCodeLength];
-        RandomNumberGenerator.Fill(random);
-        Span<char> code = stackalloc char[SessionCodeLength];
-        for (var index = 0; index < code.Length; index++)
-            code[index] = SessionAlphabet[random[index] % SessionAlphabet.Length];
-        return new string(code);
-    }
 
     private static byte[] CreateRosterArchive(RosterTransferDocument document, IReadOnlyList<Dictionary<string, object?>> fileRows)
     {
@@ -339,9 +355,14 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         return result;
     }
 
-    private static RosterSyncImportResult DecryptRosterArchive(RosterSyncEnvelope envelope, byte[] keyMaterial)
+    private static async Task<RosterSyncImportResult> DecryptRosterArchiveAsync(
+        RelayEnvelope envelope,
+        byte[]? quickKey,
+        string? sessionCode,
+        CancellationToken cancellationToken)
     {
-        var plaintext = DecryptArchivePayload(envelope, keyMaterial);
+        var plaintext = await DecryptArchivePayloadAsync(envelope, quickKey, sessionCode, cancellationToken)
+            .ConfigureAwait(false);
         using var input = new MemoryStream(plaintext, writable: false);
         using var archive = new ZipArchive(input, ZipArchiveMode.Read);
         var documentEntry = archive.GetEntry("secrandom-roster-transfer.json")
@@ -354,9 +375,14 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         return new RosterSyncImportResult(document, document.FileName);
     }
 
-    private static SyncTransferImportResult DecryptFileArchive(RosterSyncEnvelope envelope, byte[] keyMaterial)
+    private static async Task<SyncTransferImportResult> DecryptFileArchiveAsync(
+        RelayEnvelope envelope,
+        byte[]? quickKey,
+        string? sessionCode,
+        CancellationToken cancellationToken)
     {
-        var plaintext = DecryptArchivePayload(envelope, keyMaterial);
+        var plaintext = await DecryptArchivePayloadAsync(envelope, quickKey, sessionCode, cancellationToken)
+            .ConfigureAwait(false);
         using var input = new MemoryStream(plaintext, writable: false);
         using var archive = new ZipArchive(input, ZipArchiveMode.Read);
         var entries = archive.Entries.Where(entry => !string.IsNullOrEmpty(entry.Name)).ToArray();
@@ -384,24 +410,26 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         return new SyncTransferImportResult(new SyncTransferPackage(contentType, fileName, content.ToArray()));
     }
 
-    private static byte[] DecryptArchivePayload(RosterSyncEnvelope envelope, byte[] keyMaterial)
+    private static async Task<byte[]> DecryptArchivePayloadAsync(
+        RelayEnvelope envelope,
+        byte[]? quickKey,
+        string? sessionCode,
+        CancellationToken cancellationToken)
     {
-        if (envelope.Format != "secrandom-sync-envelope/v1" || envelope.Encryption != "aes-256-gcm")
-            throw new InvalidDataException("The transfer payload format is not supported.");
-
-        var salt = FromBase64Url(envelope.Salt);
-        var key = envelope.KeyDerivation switch
+        byte[] plaintext;
+        if (quickKey is not null)
         {
-            "raw" when keyMaterial.Length == 32 => keyMaterial,
-            "pbkdf2-sha256" when envelope.Iterations is > 0 => Rfc2898DeriveBytes.Pbkdf2(
-                keyMaterial, salt, envelope.Iterations.Value, HashAlgorithmName.SHA256, 32),
-            _ => throw new InvalidDataException("The transfer key is not valid for this payload.")
-        };
-        var ciphertext = FromBase64Url(envelope.Ciphertext);
-        SyncTransferLimits.EnsurePayloadSize(ciphertext.LongLength, "encrypted transfer");
-        var plaintext = new byte[ciphertext.Length];
-        using (var aes = new AesGcm(key, 16))
-            aes.Decrypt(FromBase64Url(envelope.Nonce), ciphertext, FromBase64Url(envelope.Tag), plaintext);
+            plaintext = RelayEnvelopeCrypto.Decrypt(envelope, quickKey);
+        }
+        else
+        {
+            if (string.IsNullOrEmpty(sessionCode))
+                throw new InvalidDataException("The transfer requires a session code.");
+            plaintext = await RelayEnvelopeCrypto.DecryptWithPasswordAsync(
+                    envelope, sessionCode, RelaySessionCode.HashBytes(sessionCode), cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         SyncTransferLimits.EnsurePayloadSize(plaintext.LongLength, "decrypted transfer");
         return plaintext;
     }
@@ -414,35 +442,41 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
             return false;
         var values = System.Web.HttpUtility.ParseQueryString(pairing.Fragment.TrimStart('#'));
         transferId = values["t"] ?? string.Empty;
-        try
-        {
-            key = FromBase64Url(values["k"] ?? string.Empty);
-            return transferId.Length == 24 && key.Length == 32;
-        }
-        catch (FormatException)
+        if (!Base64Url.TryDecode(values["k"], out key))
+            return false;
+        var valid = transferId.Length == 24 && key.Length == RelayEnvelopeCrypto.MasterKeySize;
+        if (!valid)
         {
             transferId = string.Empty;
             key = [];
-            return false;
         }
+        return valid;
     }
 
-    private async Task<RosterSyncEnvelope> DownloadEnvelopeAsync(string transferId, CancellationToken cancellationToken)
+    private async Task<RelayEnvelope> DownloadEnvelopeAsync(Uri baseUri, string transferId,
+        CancellationToken cancellationToken)
     {
-        using var response = await httpClient.GetAsync($"v1/transfers/{Uri.EscapeDataString(transferId)}",
-            HttpCompletionOption.ResponseHeadersRead, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-        return await ReadEnvelopeAsync(response.Content, cancellationToken);
+        using var client = httpClientFactory.CreateClient(HttpClientName);
+        using var response = await client.GetAsync(
+                new Uri(baseUri, $"v1/transfers/{Uri.EscapeDataString(transferId)}"),
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+        return await ReadEnvelopeAsync(response.Content, cancellationToken).ConfigureAwait(false);
     }
 
-    private static async Task<RosterSyncEnvelope> ReadEnvelopeAsync(HttpContent content, CancellationToken cancellationToken)
+    private static async Task<RelayEnvelope> ReadEnvelopeAsync(HttpContent content, CancellationToken cancellationToken)
     {
         if (content.Headers.ContentLength is { } length)
             SyncTransferLimits.EnsurePayloadSize(length, "sync response");
 
-        var bytes = await ReadWithLimitAsync(content, SyncTransferLimits.MaxPayloadBytes, "sync response", cancellationToken);
-        return JsonSerializer.Deserialize<RosterSyncEnvelope>(bytes, JsonOptions)
-               ?? throw new InvalidDataException("Sync service returned an empty transfer payload.");
+        var bytes = await ReadWithLimitAsync(content, SyncTransferLimits.MaxPayloadBytes, "sync response", cancellationToken)
+            .ConfigureAwait(false);
+        var envelope = JsonSerializer.Deserialize<RelayEnvelope>(bytes, JsonOptions)
+                       ?? throw new InvalidDataException("The sync relay returned an empty transfer payload.");
+        RelayEnvelopeCrypto.ValidateEnvelope(envelope);
+        return envelope;
     }
 
     private static async Task<byte[]> ReadWithLimitAsync(HttpContent content, long maximumLength, string payloadName,
@@ -491,24 +525,26 @@ public sealed class RosterSyncTransferService(HttpClient httpClient, MainConfigH
         foreach (var invalid in Path.GetInvalidFileNameChars()) value = value.Replace(invalid, '_');
         return value.Trim().TrimEnd('.') is { Length: > 0 } safe ? safe : "roster";
     }
-    private static string Base64Url(byte[] value) => Convert.ToBase64String(value).TrimEnd('=').Replace('+', '-').Replace('/', '_');
-    private static byte[] FromBase64Url(string value) => Convert.FromBase64String(value.Replace('-', '+').Replace('_', '/')
-        .PadRight(value.Length + (4 - value.Length % 4) % 4, '='));
-    private static string Sha256Hex(string value) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         if (response.IsSuccessStatusCode) return;
         var body = await response.Content.ReadAsStringAsync(cancellationToken);
-        throw new HttpRequestException($"Sync service returned {(int)response.StatusCode}: {body}");
+        throw new HttpRequestException($"Sync relay returned {(int)response.StatusCode}: {body}");
     }
 
-    private sealed record RosterSyncEnvelope(string Format, string Encryption, string KeyDerivation, int? Iterations, string Salt, string Nonce, string Tag, string Ciphertext);
+    private sealed record RelayCreateRequest(
+        [property: JsonPropertyName("mode")] string Mode,
+        [property: JsonPropertyName("content_type")] string ContentType,
+        [property: JsonPropertyName("payloadLength")] long PayloadLength,
+        [property: JsonPropertyName("payloadSha256")] string PayloadSha256,
+        [property: JsonPropertyName("sessionCodeHash")] string? SessionCodeHash);
 
-    private sealed record RosterSyncCreateRequest(string Mode, long PayloadLength, string PayloadSha256,
-        string? SessionCodeHash, string? ContentType);
-    private sealed record RosterSyncCreateResponse(string Id, string UploadToken, DateTimeOffset ExpiresAt);
-    private sealed record RosterSyncResolveSessionRequest(string SessionCodeHash);
+    private sealed record RelayCreateResponse(string Id, string UploadToken, DateTimeOffset ExpiresAt);
+
+    private sealed record RelayResolveSessionRequest(
+        [property: JsonPropertyName("sessionCodeHash")] string SessionCodeHash);
+
     private sealed record SyncTransferFileDescriptor(
         [property: JsonPropertyName("version")] int Version,
         [property: JsonPropertyName("content_type")] string ContentType,

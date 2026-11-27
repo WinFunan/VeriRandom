@@ -127,7 +127,10 @@ public sealed class RosterTransferServiceTests
         const string expected = "AB12CD34EF56";
 
         Assert.Equal(expected, RosterSyncTransferService.NormalizeSessionCode("ab-12 cd_34ef56"));
-        Assert.Equal(expected, RosterSyncTransferService.FormatSessionCode("ab-12 cd_34ef56"));
+        // 显示形式按 4 位分组（与服务端 CLI 一致），导入与查找始终用未分组的 12 位码。
+        Assert.Equal("AB12-CD34-EF56", RosterSyncTransferService.FormatSessionCode("ab-12 cd_34ef56"));
+        Assert.Equal(expected, RosterSyncTransferService.NormalizeSessionCode(
+            RosterSyncTransferService.FormatSessionCode("ab-12 cd_34ef56")));
     }
 
     [Fact]

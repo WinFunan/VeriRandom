@@ -74,6 +74,27 @@
                 </fa:FASettingsExpander.Footer>
             </fa:FASettingsExpander>
 
+            <fa:FASettingsExpander x:Name="S_SyncRelay"
+                                   Header="{x:Static lsb:Resources.S_SyncRelay}"
+                                   Description="{x:Static lsb:Resources.S_SyncRelay_D}"
+                                   IconSource="{sr:FluentIconSource {sr:Fi CloudArrowUpFilled}}">
+                <fa:FASettingsExpander.Footer>
+                    <StackPanel Spacing="6">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBox MinWidth="280"
+                                     Text="{Binding RelayEndpointText, Mode=TwoWay}"
+                                     Watermark="{x:Static lsb:Resources.C_SyncRelay_Watermark}" />
+                            <Button Content="{x:Static lsb:Resources.C_SyncRelay_Save}"
+                                    Click="SaveRelayEndpoint_OnClick" />
+                            <Button Content="{x:Static lsb:Resources.C_SyncRelay_Reset}"
+                                    Click="ResetRelayEndpoint_OnClick"
+                                    IsEnabled="{Binding IsRelayCustom}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding RelayStatusText}" Opacity="0.72" />
+                    </StackPanel>
+                </fa:FASettingsExpander.Footer>
+            </fa:FASettingsExpander>
+
             <Separator Margin="0 12 0 4" />
             <sr:IconText x:Name="S_RestoreBackup"
                          Text="{x:Static lsb:Resources.S_RestoreBackup}"

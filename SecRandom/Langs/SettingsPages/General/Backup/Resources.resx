@@ -263,4 +263,17 @@
     
     
     
+  <data name="S_SyncRelay" xml:space="preserve"><value>名单传输中继</value></data>
+  <data name="S_SyncRelay_D" xml:space="preserve"><value>二维码与会话码传输使用的自建中继地址，留空表示未配置，离线二维码不受影响</value></data>
+  <data name="C_SyncRelay_Watermark" xml:space="preserve"><value>https://…</value></data>
+  <data name="C_SyncRelay_Save" xml:space="preserve"><value>保存</value></data>
+  <data name="C_SyncRelay_Reset" xml:space="preserve"><value>恢复默认</value></data>
+  <data name="M_SyncRelay_Empty" xml:space="preserve"><value>未配置：二维码与会话码传输不可用</value></data>
+  <data name="M_SyncRelay_Configured" xml:space="preserve"><value>已配置：{0}</value></data>
+  <data name="M_SyncRelay_Saved" xml:space="preserve"><value>中继地址已保存</value></data>
+  <data name="M_SyncRelay_Reset" xml:space="preserve"><value>已恢复默认地址</value></data>
+  <data name="M_SyncRelay_Invalid" xml:space="preserve"><value>地址无效，请输入完整的 http(s) 地址</value></data>
+  <data name="M_SyncRelay_Plaintext" xml:space="preserve"><value>明文 http 只允许本机回环地址</value></data>
+  <data name="M_SyncRelay_Credentials" xml:space="preserve"><value>地址不能包含用户名、密码、查询参数或片段</value></data>
+  <data name="M_SyncRelay_Scheme" xml:space="preserve"><value>仅支持 https（本机回环可用 http）</value></data>
 </root>

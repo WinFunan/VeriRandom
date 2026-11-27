@@ -2429,3 +2429,57 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 
 - `SecRandom.Desktop`、`SecRandom.Core`、`SecRandom.Launcher`、`SecRandom.ExamplePlugin`、`SecRandom.Mobile.Tests`、`SecRandom.Core.Tests` 均编译通过（Android/iOS head 需要对应 workload，本机未安装）。
 - `SecRandom.Core.Tests`：2159 通过 / 11 跳过 / 26 失败（与合并前基线一致）。
+
+---
+
+## 85. 名单/设置传输改接自建中继（`VeriRandomSyncRelay`）
+
+**背景**：二维码与会话码传输原先走 SECTL 托管的 SecRandom Sync（信封 `secrandom-sync-envelope/v1`，AES-256-GCM + PBKDF2，地址硬编码 `https://secrandom-sync.sectl.cn`，并受联网总开关约束）。本分支改为对接用户自建的 `VeriRandomSyncRelay`（协议 v3），地址由用户配置，且不属于 SECTL 通道，因此不受 `SectlEgressSwitch` 约束。
+
+### 协议（与服务端逐字节一致）
+
+| 项目 | 取值 |
+|---|---|
+| 信封 | `verirandom-sync-envelope/v3` / `aes-128-ctr-hmac-sha256` |
+| 载荷密钥 | quick：32 字节随机主密钥（放 URL fragment）；session：`Argon2id(会话码, 盐)` 派生 32 字节主密钥 |
+| 密钥拆分 | `HKDF-SHA256(master, info="verirandom-sync/v3/enc")` → 16 字节 AES 密钥；`info="verirandom-sync/v3/mac"` → 32 字节 HMAC 密钥 |
+| 加密 | AES-128-CTR（128 位大端计数器，初值 = IV） |
+| 认证 | HMAC-SHA256，Encrypt-then-MAC；输入按「长度前缀（大端 int32）+ 内容」依次写入 format、cipher、content_type、KDF 块（`raw` 或 `argon2id`+盐+参数）、IV、context（会话码 SHA-256 原始字节）、密文长度、密文 |
+| Argon2id | 64 MiB / 3 次 / 4 并行（服务端允许 8 MiB–256 MiB、1–10 次、1–8 并行） |
+| 接口 | `POST /v1/transfers`、`PUT /v1/transfers/{id}/payload`（`X-VeriRandom-Upload-Token`）、`GET /v1/transfers/{id}`、`POST /v1/sessions/resolve`、`DELETE /v1/transfers/{id}` |
+| 创建请求 | `mode`、`content_type`、`payloadLength`（**密文**长度）、`payloadSha256`（密文小写 hex）、`sessionCodeHash`（12 位码规范化后的 SHA-256 小写 hex） |
+| 配对 URL | `{base}/#t={id}&k={base64url(masterKey)}`，fragment 不发给服务端 |
+
+### 新增文件
+
+| 文件 | 作用 |
+|---|---|
+| `SecRandom/Services/RosterTransfer/Relay/RelayEnvelope.cs` | v3 信封与 `password_kdf` 的线格式，Argon2 参数上下界 |
+| `SecRandom/Services/RosterTransfer/Relay/RelayAesCtr.cs` | AES-128-CTR（ECB 计数器加密后异或） |
+| `SecRandom/Services/RosterTransfer/Relay/RelayEnvelopeCrypto.cs` | HKDF 拆分、加密/解密、MAC 计算、Argon2id（BouncyCastle，与凭据存储同一实现） |
+| `SecRandom/Services/RosterTransfer/Relay/RelaySessionCode.cs` | 12 位无歧义字母表、`XXXX-XXXX-XXXX` 显示、SHA-256 查找哈希 |
+| `SecRandom/Services/RosterTransfer/SyncRelayEndpointPolicy.cs` | 中继地址校验（https；http 仅回环；拒绝用户信息/查询/片段；允许路径前缀）与默认值常量 |
+| `SecRandom/Services/RosterTransfer/SyncRelayEndpointStore.cs` | `ISyncRelayEndpointStore` + `data/config/sync-relay/endpoint.json`（原子替换） |
+| `SecRandom.Core.Tests/SyncRelayTests.cs` | 与服务端的参考信封互解、往返、篡改拒绝、地址策略、地址存储 |
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `RosterSyncTransferService` | 构造改为 `(IHttpClientFactory, ISyncRelayEndpointStore)`；改用 v3 信封与 relay 端点；上传头改为 `X-VeriRandom-Upload-Token`；删除 `SectlTrafficPolicy` 校验；未配置地址时抛「尚未配置名单传输中继地址（设置 · 通用 · 备份）」；`RevokeAsync` 在未配置时直接跳过（短过期兜底） |
+| `App.BuildHost()` | 注册 `ISyncRelayEndpointStore`、命名客户端 `sync-relay`（60 s 超时）与 `RosterSyncTransferService` 单例；删除硬编码 BaseAddress 的类型化客户端 |
+| `BackupSettingsPage` | 新增「名单传输中继」卡片：地址输入 + 保存 + 恢复默认 + 当前状态行；无 items，只放 Footer，避免出现无意义的展开箭头 |
+| `Langs/SettingsPages/General/Backup` | 新增 `S_SyncRelay`、`S_SyncRelay_D`、`C_SyncRelay_*`、`M_SyncRelay_*` 三语文案与 designer 属性（简体中文 / en-US / ja-JP） |
+| `SecRandom/AGENTS.md`、根 `AGENTS.md` | 传输协议描述改为 v3，并把 `RosterSyncTransferService` 从「受 SECTL 总开关约束」名单中移除 |
+
+### 兼容与边界
+
+- **旧信封不再接受**：v1 信封（AES-256-GCM/PBKDF2）与会话码都不再解析；升级前生成的二维码/会话码需要重新导出。离线二维码（本地分帧）不受影响，也不受中继是否配置影响。
+- **地址独立于 `settings.json`**：与集控节点、控制面地址同一取舍——设置导入/恢复不应把名单上传改指向别处。
+- **默认未配置**：`SyncRelayDefaults.DefaultBaseUrl` 目前为空，等待部署地址；未配置时快速二维码/会话码不可用并在状态行说明，离线二维码照常可用。
+- **服务端仍可离线猜会话码**：与 relay README 的结论一致——服务端只存盐与密文，但 12 位码只有约 59 bit 熵，Argon2id 只是提高单次猜测成本；quick QR 的主密钥在 fragment 中，服务端永远看不到。
+
+### 验证
+
+- `SyncRelayTests` 21 条全部通过：其中两条用 relay 自身的 `EnvelopeCrypto` 生成的参考信封（quick 与 session 各一份，含固定 Argon2 盐与参数）在本实现中解密成功，证明 HKDF、CTR 计数器、HMAC 排布与 Argon2id 参数逐字节一致。
+- `SecRandom.Desktop` 编译通过；`SecRandom.Core.Tests` 全量套件通过数与既有基线一致。

@@ -1201,5 +1201,83 @@ namespace SecRandom.Langs.SettingsPages.General.Backup {
                 return ResourceManager.GetString("M_CloudLegacyEncrypted", resourceCulture);
             }
         }
+
+        public static string S_SyncRelay {
+            get {
+                return ResourceManager.GetString("S_SyncRelay", resourceCulture);
+            }
+        }
+
+        public static string S_SyncRelay_D {
+            get {
+                return ResourceManager.GetString("S_SyncRelay_D", resourceCulture);
+            }
+        }
+
+        public static string C_SyncRelay_Watermark {
+            get {
+                return ResourceManager.GetString("C_SyncRelay_Watermark", resourceCulture);
+            }
+        }
+
+        public static string C_SyncRelay_Save {
+            get {
+                return ResourceManager.GetString("C_SyncRelay_Save", resourceCulture);
+            }
+        }
+
+        public static string C_SyncRelay_Reset {
+            get {
+                return ResourceManager.GetString("C_SyncRelay_Reset", resourceCulture);
+            }
+        }
+
+        public static string M_SyncRelay_Empty {
+            get {
+                return ResourceManager.GetString("M_SyncRelay_Empty", resourceCulture);
+            }
+        }
+
+        public static string M_SyncRelay_Configured {
+            get {
+                return ResourceManager.GetString("M_SyncRelay_Configured", resourceCulture);
+            }
+        }
+
+        public static string M_SyncRelay_Saved {
+            get {
+                return ResourceManager.GetString("M_SyncRelay_Saved", resourceCulture);
+            }
+        }
+
+        public static string M_SyncRelay_Reset {
+            get {
+                return ResourceManager.GetString("M_SyncRelay_Reset", resourceCulture);
+            }
+        }
+
+        public static string M_SyncRelay_Invalid {
+            get {
+                return ResourceManager.GetString("M_SyncRelay_Invalid", resourceCulture);
+            }
+        }
+
+        public static string M_SyncRelay_Plaintext {
+            get {
+                return ResourceManager.GetString("M_SyncRelay_Plaintext", resourceCulture);
+            }
+        }
+
+        public static string M_SyncRelay_Credentials {
+            get {
+                return ResourceManager.GetString("M_SyncRelay_Credentials", resourceCulture);
+            }
+        }
+
+        public static string M_SyncRelay_Scheme {
+            get {
+                return ResourceManager.GetString("M_SyncRelay_Scheme", resourceCulture);
+            }
+        }
     }
 }

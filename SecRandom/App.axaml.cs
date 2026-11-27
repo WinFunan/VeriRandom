@@ -1585,11 +1585,9 @@ public partial class App : Application
                 services.AddTransient<LotteryDrawService>();
                 services.AddSingleton<RosterTransferService>();
                 services.AddSingleton<IRosterQrCameraCaptureFactory, RosterQrCameraCaptureFactory>();
-                services.AddHttpClient<RosterSyncTransferService>(client =>
-                {
-                    client.BaseAddress = new Uri("https://secrandom-sync.sectl.cn/");
-                    client.Timeout = TimeSpan.FromSeconds(30);
-                });
+                services.AddSingleton<ISyncRelayEndpointStore, FileSyncRelayEndpointStore>();
+                services.AddHttpClient("sync-relay", client => client.Timeout = TimeSpan.FromSeconds(60));
+                services.AddSingleton<RosterSyncTransferService>();
                 if (isMobile)
                 {
                     MobilePlatformServiceRoot currentMobilePlatform = mobilePlatform!;

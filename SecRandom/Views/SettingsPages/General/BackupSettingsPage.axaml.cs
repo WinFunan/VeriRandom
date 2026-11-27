@@ -21,6 +21,7 @@ using SecRandom.Core.Models.SubConfigs.General;
 using SecRandom.Models;
 using SecRandom.Services.Desktop;
 using SecRandom.Services.ImportExport;
+using SecRandom.Services.RosterTransfer;
 using SecRandom.Shared;
 using SecRandom.ViewModels;
 using LR = SecRandom.Langs.SettingsPages.General.Backup.Resources;
@@ -39,11 +40,16 @@ public partial class BackupSettingsPage : UserControl, INotifyPropertyChanged
     private readonly ILogger<BackupSettingsPage> _logger =
         IAppHost.GetService<ILogger<BackupSettingsPage>>();
     private readonly IImportExportService _importExportService = IAppHost.GetService<IImportExportService>();
+    private readonly ISyncRelayEndpointStore _relayEndpointStore = IAppHost.GetService<ISyncRelayEndpointStore>();
+    private string _relayEndpointText = string.Empty;
+    private string _relayStatusText = string.Empty;
     private IExternalLauncher ExternalLauncher { get; } = IAppHost.GetService<IExternalLauncher>();
 
     public BackupSettingsPage()
     {
         Settings = ViewModel.Config.Backup;
+        _relayEndpointText = _relayEndpointStore.Current;
+        _relayStatusText = FormatRelayStatus(_relayEndpointStore.Current);
         IncludeOptions =
         [
             new(LR.S_Includes_Config, () => Settings.IncludeConfig,
@@ -89,6 +95,72 @@ public partial class BackupSettingsPage : UserControl, INotifyPropertyChanged
             OnPropertyChanged();
         }
     }
+
+    /// <summary>编辑框里的中继地址；保存前不会生效。</summary>
+    public string RelayEndpointText
+    {
+        get => _relayEndpointText;
+        set
+        {
+            if (_relayEndpointText == value)
+                return;
+
+            _relayEndpointText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>当前生效地址的状态说明（未配置 / 已配置：地址）。</summary>
+    public string RelayStatusText
+    {
+        get => _relayStatusText;
+        private set
+        {
+            if (_relayStatusText == value)
+                return;
+
+            _relayStatusText = value;
+            OnPropertyChanged();
+        }
+    }
+
+    public bool IsRelayCustom => _relayEndpointStore.IsCustom;
+
+    private void SaveRelayEndpoint_OnClick(object? sender, RoutedEventArgs e)
+    {
+        if (!_relayEndpointStore.TryUpdate(RelayEndpointText, out var error))
+        {
+            this.ShowWarningToast(RelayErrorMessage(error));
+            return;
+        }
+
+        RelayEndpointText = _relayEndpointStore.Current;
+        RelayStatusText = FormatRelayStatus(_relayEndpointStore.Current);
+        OnPropertyChanged(nameof(IsRelayCustom));
+        this.ShowSuccessToast(LR.M_SyncRelay_Saved);
+    }
+
+    private void ResetRelayEndpoint_OnClick(object? sender, RoutedEventArgs e)
+    {
+        _relayEndpointStore.ResetToDefault();
+        RelayEndpointText = _relayEndpointStore.Current;
+        RelayStatusText = FormatRelayStatus(_relayEndpointStore.Current);
+        OnPropertyChanged(nameof(IsRelayCustom));
+        this.ShowSuccessToast(LR.M_SyncRelay_Reset);
+    }
+
+    private static string FormatRelayStatus(string endpoint) =>
+        string.IsNullOrWhiteSpace(endpoint)
+            ? LR.M_SyncRelay_Empty
+            : string.Format(LR.M_SyncRelay_Configured, endpoint);
+
+    private static string RelayErrorMessage(string? error) => error switch
+    {
+        "plaintext_endpoint_requires_loopback" => LR.M_SyncRelay_Plaintext,
+        "endpoint_must_not_carry_credentials" => LR.M_SyncRelay_Credentials,
+        "unsupported_endpoint_scheme" => LR.M_SyncRelay_Scheme,
+        _ => LR.M_SyncRelay_Invalid
+    };
 
     event PropertyChangedEventHandler? INotifyPropertyChanged.PropertyChanged
     {
