@@ -68,6 +68,7 @@ using SecRandom.Core.Services.Threading;
 using SecRandom.Core.Views;
 using SecRandom.Shared.Models.Ipc;
 using SecRandom.Shared;
+using SecRandom.Shared.DataRoot;
 using SecRandom.Helpers;
 using AppearanceSettingsConfig = SecRandom.Core.Models.SubConfigs.Personalized.AppearanceSettingsConfig;
 using PerformanceSettingsConfig = SecRandom.Core.Models.SubConfigs.General.PerformanceSettingsConfig;
@@ -249,14 +250,15 @@ public partial class App : Application
     {
         TouchInputModeAssist.Initialize();
         var isMobile = PlatformStartupContext.Current is MobilePlatformServiceRoot;
+        var isDataRootMigration = DataRootLaunchState.IsMigration;
         if (isMobile)
             Utils.ConfigureMobileDataRoot();
-        else
+        else if (!isDataRootMigration)
             _desktopDataRootPreparation = Utils.PrepareDesktopDataRoot(GlobalConstants.IsDevelopment);
 
         // 初始化语言
         var mainConfig = new MainConfigModel();
-        var settings = _desktopDataRootPreparation is { IsPortablePackage: true, IsWritable: false }
+        var settings = isDataRootMigration || _desktopDataRootPreparation is { IsWritable: false }
             ? mainConfig
             : LoadStartupSettings(mainConfig);
         var culture = settings.Basic.Language switch
@@ -299,6 +301,14 @@ public partial class App : Application
             WriteDesktopStartupDiagnostic("Desktop framework initialization started.");
             _desktopLifetime = desktop;
             IsDesktop = true;
+
+            // 数据根迁移：迁移窗口先于 Host 运行，不读配置、不抢单实例。
+            if (DataRootLaunchState.MigrationId is { } migrationId)
+            {
+                desktop.MainWindow = new DataRootMigrationWindow(migrationId, desktop);
+                base.OnFrameworkInitializationCompleted();
+                return;
+            }
 
             if (_desktopDataRootPreparation is { IsPortablePackage: true, IsWritable: false } preparation)
             {

@@ -21,5 +21,5 @@ namespace SecRandom.Core.Models.SubConfigs.General;
 /// </remarks>
 public partial class HistoryGroupSettingsConfig : ObservableObject
 {
-    [ObservableProperty] private bool _enabled;
+    [ObservableProperty] private bool _enabled = true;
 }
