@@ -2410,7 +2410,7 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 | 通知渠道版式与浮窗通知页（`NotificationFloatingWindowSettingsPage`） | 保留上游新页面与其服务方法（`ShowBuiltInTestNotification`、`ShowTestNotificationAsync`、`QueueLottery(..., formattedResults)`）；`NotificationService` 采用上游实现，分支的两条投递顺序规则（渠道开关先于内置窗口、主窗回退后不再投递）已包含在其中 |
 | 信标来源选择（`ExternalEntropySourceClient`、drand/random.org） | 采用上游依赖；`PluginDrawServiceTests` 的测试容器补注册该客户端（信标在测试里从不开启） |
 | 抽奖参数扩展 | `LotteryDrawRequest.DrawGroups`、`LotteryDrawService.GetEligibleGroups`、`Reset(..., drawGroups)`、`ResetNumbers(..., behavior)` |
-| 集控 oster.list 命令（ControlRosterListHandler） | 合并时该处理程序实现了但未在 BuildHost() 注册，桌面首次启动即因 ControlCommandDispatcher 解析失败崩溃；已补注册，并新增 ControlDispatcherRegistrationTests 钉住 dispatcher 的每个构造依赖都必须在 BuildHost() 里有注册 |
+| 集控 `roster.list` 命令（`ControlRosterListHandler`） | 合并时该处理程序实现了但未在 `BuildHost()` 注册，桌面首次启动即因 `ControlCommandDispatcher` 解析失败崩溃；已补注册，并新增 `ControlDispatcherRegistrationTests` 钉住 dispatcher 的每个构造依赖都必须在 `BuildHost()` 里有注册 |
 | `App.Restart(IEnumerable<string>?)` | 供数据根迁移带参重启；桌面托盘与设置页的无参调用保持不变 |
 
 ### 四、本地化与资源
