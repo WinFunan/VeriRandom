@@ -6,6 +6,7 @@ using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using SecRandom.Core.Abstraction.Services;
 using SecRandom.Core.Services.Config;
+using SecRandom.Core.Services.Stats;
 using SecRandom.Shared.Models.Profile;
 using Resources = SecRandom.Langs.SettingsPages.Home.Resources;
 
@@ -21,47 +22,58 @@ public sealed partial class HomeSettingsPageViewModel : ViewModelBase
     [ObservableProperty] private int _lotteryTotalDrawnCount;
     [ObservableProperty] private bool _hasRollCallLists;
     [ObservableProperty] private bool _hasLotteryPools;
+    [ObservableProperty] private int _randomNumberTotalRounds;
+    [ObservableProperty] private string _randomNumberLastDraw = Resources.M_NoDrawHistory;
+    [ObservableProperty] private bool _hasRandomNumberRecords;
 
     public bool HasNoRollCallLists => !HasRollCallLists;
     public bool HasNoLotteryPools => !HasLotteryPools;
+    public bool HasNoRandomNumberRecords => !HasRandomNumberRecords;
 
     partial void OnHasRollCallListsChanged(bool value) => OnPropertyChanged(nameof(HasNoRollCallLists));
     partial void OnHasLotteryPoolsChanged(bool value) => OnPropertyChanged(nameof(HasNoLotteryPools));
+    partial void OnHasRandomNumberRecordsChanged(bool value) => OnPropertyChanged(nameof(HasNoRandomNumberRecords));
 
-    private readonly IHistoryQueryService _historyQueryService;
     private readonly IProfileCatalogManager _catalogManager;
+    private readonly IOverviewStatisticsService _overviewStatistics;
+    private readonly IRandomNumberStatisticsService _randomNumberStatistics;
 
     public HomeSettingsPageViewModel(
         MainConfigHandler configHandler,
-        IHistoryQueryService historyQueryService,
-        IProfileCatalogManager catalogManager) : base(configHandler)
+        IProfileCatalogManager catalogManager,
+        IOverviewStatisticsService overviewStatistics,
+        IRandomNumberStatisticsService randomNumberStatistics) : base(configHandler)
     {
-        _historyQueryService = historyQueryService;
         _catalogManager = catalogManager;
+        _overviewStatistics = overviewStatistics;
+        _randomNumberStatistics = randomNumberStatistics;
     }
 
     public ObservableCollection<HomeProfileCard> RollCallLists { get; } = [];
     public ObservableCollection<HomeProfileCard> LotteryPools { get; } = [];
+    public ObservableCollection<RandomNumberRangeRow> RandomNumberRanges { get; } = [];
 
     public void Refresh()
     {
         RefreshRollCallLists();
         RefreshLotteryPools();
+        RefreshRandomNumbers();
     }
 
     private void RefreshRollCallLists()
     {
+        var overview = _overviewStatistics.Load().RollCall;
         var cards = _catalogManager.GetStudentListNames()
             .Select(name =>
             {
                 var list = _catalogManager.LoadStudentList(name);
-                var history = _historyQueryService.LoadStudentHistory(name);
+                overview.TryGetValue(name, out var statistics);
                 return new HomeProfileCard(
                     name,
                     list?.Students.Count(student => student.IsCandidate) ?? 0,
-                    history?.TotalRounds ?? 0,
-                    history?.TotalStats ?? 0,
-                    FormatLastDrawnTime(history?.Students.Values.Select(item => item.LastDrawnTime) ?? []));
+                    statistics?.TotalRounds ?? 0,
+                    statistics?.TotalDrawnCount ?? 0,
+                    FormatLastDrawnTime(statistics?.LastDrawAt is { } lastDraw ? [lastDraw] : []));
             })
             .ToList();
 
@@ -77,17 +89,18 @@ public sealed partial class HomeSettingsPageViewModel : ViewModelBase
 
     private void RefreshLotteryPools()
     {
+        var overview = _overviewStatistics.Load().Lottery;
         var cards = _catalogManager.GetPrizeListNames()
             .Select(name =>
             {
                 var list = _catalogManager.LoadPrizeList(name);
-                var history = _historyQueryService.LoadPrizeHistory(name);
+                overview.TryGetValue(name, out var statistics);
                 return new HomeProfileCard(
                     name,
                     list?.Prizes.Count(prize => prize.IsCandidate) ?? 0,
-                    history?.TotalRounds ?? 0,
-                    history?.TotalStats ?? 0,
-                    FormatLastDrawnTime(history?.Prizes.Values.Select(item => item.LastDrawnTime) ?? []));
+                    statistics?.TotalRounds ?? 0,
+                    statistics?.TotalDrawnCount ?? 0,
+                    FormatLastDrawnTime(statistics?.LastDrawAt is { } lastDraw ? [lastDraw] : []));
             })
             .ToList();
 
@@ -99,6 +112,28 @@ public sealed partial class HomeSettingsPageViewModel : ViewModelBase
         LotteryTotalRounds = cards.Sum(card => card.TotalRounds);
         LotteryTotalDrawnCount = cards.Sum(card => card.TotalDrawnCount);
         HasLotteryPools = cards.Count > 0;
+    }
+
+    private void RefreshRandomNumbers()
+    {
+        var snapshot = _randomNumberStatistics.Load();
+        RandomNumberTotalRounds = snapshot.TotalRounds;
+        RandomNumberLastDraw = snapshot.LastDrawAt is { } lastDraw
+            ? FormatLastDrawnTime([lastDraw])
+            : Resources.M_NoDrawHistory;
+
+        RandomNumberRanges.Clear();
+        foreach (var range in snapshot.Ranges)
+        {
+            RandomNumberRanges.Add(new RandomNumberRangeRow(
+                $"{range.RangeStart} - {range.RangeEnd}",
+                range.DrawCount,
+                range.LastDrawAt is { } rangeLastDraw
+                    ? FormatLastDrawnTime([rangeLastDraw])
+                    : Resources.M_NoDrawHistory));
+        }
+
+        HasRandomNumberRecords = RandomNumberRanges.Count > 0;
     }
 
     private static string FormatLastDrawnTime(IEnumerable<DateTime> times)
@@ -126,4 +161,9 @@ public record HomeProfileCard(
     int RecordCount,
     int TotalRounds,
     int TotalDrawnCount,
+    string LastDrawnTime);
+
+public record RandomNumberRangeRow(
+    string Range,
+    int DrawCount,
     string LastDrawnTime);

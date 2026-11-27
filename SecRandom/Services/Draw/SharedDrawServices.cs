@@ -10,6 +10,7 @@ using SecRandom.Core.Services.Config;
 using SecRandom.Core.Services.Verification;
 using SecRandom.Core.Services.Draw;
 using SecRandom.Core.Services.Profiles;
+using SecRandom.Core.Services.Stats;
 using SecRandom.Services.Verification;
 using SecRandom.Shared.Extensions;
 using SecRandom.Shared.Models.Profile;
@@ -300,7 +301,8 @@ public sealed record LotteryDrawRequest(
     string Gender,
     int Count,
     string CourseName,
-    string? HistoryGroup = null);
+    string? HistoryGroup = null,
+    bool DrawGroups = false);
 
 public sealed record LotteryDrawResult(
     IReadOnlyList<Prize> Prizes,
@@ -350,7 +352,8 @@ public sealed class LotteryDrawService(
     PlatformUsageReportService usageReport,
     ILogger<LotteryDrawService> logger,
     IDrawPipelineService? pipeline = null,
-    IPluginEventBus? eventBus = null)
+    IPluginEventBus? eventBus = null,
+    IRandomNumberStatisticsService? randomNumberStatistics = null)
 {
     public LotteryDrawSnapshot GetSnapshot(string studentListName, string group, string gender)
     {
@@ -487,9 +490,11 @@ public sealed class LotteryDrawService(
             edit?.Note, edit?.SuppressPresentation ?? false, prizes.ClassProgressFallback);
     }
 
-    public void Reset(string studentListName, string group, string gender)
+    public void Reset(string studentListName, string group, string gender, bool drawGroups = false)
     {
         temporaryRecords.ClearPrizeList(GetPrizePoolName());
+        if (drawGroups)
+            temporaryRecords.ClearGroups(GetStudentListName());
         if (!string.IsNullOrWhiteSpace(studentListName))
             temporaryRecords.ClearStudentScope(GetStudentListName(), gender, group);
     }
@@ -577,11 +582,26 @@ public sealed class LotteryDrawService(
             ClassProgressFallback: prizes.ClassProgressFallback);
     }
 
-    public void ResetNumbers(string studentListName, string group, string gender)
+    public void ResetNumbers(string studentListName, string group, string gender,
+        RandomNumberResetBehavior behavior = RandomNumberResetBehavior.TemporaryOnly)
     {
         temporaryRecords.ClearPrizeList(NumberPrizePoolName);
         if (!string.IsNullOrWhiteSpace(studentListName))
             temporaryRecords.ClearStudentScope(GetStudentListName(), gender, group);
+        if (behavior == RandomNumberResetBehavior.TemporaryAndStatistics)
+            randomNumberStatistics?.Clear();
+    }
+
+    public IReadOnlyList<GroupDrawCandidates.Group> GetEligibleGroups(string gender, string courseName = "")
+    {
+        var students = (profileService.CurrentStudentList?.Students ?? [])
+            .Where(student => DrawCandidateFilter.MatchesScope(student, "", gender)).ToArray();
+        var prizes = (profileService.CurrentPrizeList?.Prizes ?? []).Where(prize => prize.IsCandidate).ToArray();
+        var filtered = pipeline?.ApplyFilters(BuildLotteryContext("", gender, courseName, 0), students, prizes);
+        var groups = GroupDrawCandidates.Build(filtered?.Students ?? students, gender);
+        var settings = configHandler.Data.EffectiveRollCallSettings;
+        return GroupDrawCandidates.Eligible(groups, temporaryRecords.GetGroupCounts(GetStudentListName()),
+            settings.DrawMode == DrawMode.Orchestrated ? settings.SampledDrawMode : settings.DrawMode, settings.HalfRepeat);
     }
 
     private DrawPipelineContext BuildLotteryContext(string group, string gender, string courseName, int requestedCount) =>

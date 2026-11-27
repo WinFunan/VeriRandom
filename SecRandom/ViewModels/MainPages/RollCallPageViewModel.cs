@@ -875,12 +875,19 @@ public sealed partial class RollCallPageViewModel : ViewModelBase, IDisposable
     /// </remarks>
     public async Task<RemoteDrawOutcome> StartRemoteDrawAsync(
         ControlDrawTriggerRequest request,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        bool allowInteractiveVerification = false)
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        if (IsDrawing)
+            return RemoteDrawOutcome.Busy();
+
         SecurityOperation[] operations = [SecurityOperation.RollCallStart, SecurityOperation.LinkageAction];
-        if (ControlDrawGateRejections.From(_linkageDrawCoordinator.EvaluateGate(operations)) is { } rejection)
+        var gate = _linkageDrawCoordinator.EvaluateGate(operations);
+        if (gate == LinkageDrawGate.RequiresLocalVerification && allowInteractiveVerification)
+            gate = LinkageDrawGate.Allowed;
+        if (ControlDrawGateRejections.From(gate) is { } rejection)
             return rejection;
 
         if (IsDrawing)

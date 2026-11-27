@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using Avalonia.Controls;
+using SecRandom.Core.Abstraction.Services;
 using SecRandom.Core.Services.Profiles;
 using SecRandom.Shared;
 
@@ -22,6 +23,7 @@ namespace SecRandom.Views.SettingsPages.Picking;
 public sealed class DefaultRosterSettingSource
 {
     private readonly string _listDirectory;
+    private readonly IProfileCatalogManager _catalogManager;
     private readonly Func<string> _readValue;
     private readonly Action<string> _writeValue;
     private readonly Func<bool> _isPreviewMode;
@@ -29,12 +31,14 @@ public sealed class DefaultRosterSettingSource
 
     public DefaultRosterSettingSource(
         string listDirectory,
+        IProfileCatalogManager catalogManager,
         string noListLabel,
         Func<string> readValue,
         Action<string> writeValue,
         Func<bool> isPreviewMode)
     {
         _listDirectory = listDirectory;
+        _catalogManager = catalogManager;
         _readValue = readValue;
         _writeValue = writeValue;
         _isPreviewMode = isPreviewMode;
@@ -48,10 +52,17 @@ public sealed class DefaultRosterSettingSource
     /// <summary>「不使用名单」的显示文案，用于把下拉框选中项映射回哨兵。</summary>
     public string NoListOption { get; }
 
+    /// <summary>
+    ///     磁盘上是否至少有一份真实档案。名单可以被全部删除，那时抽取设置里这张默认名单卡没有可选项，
+    ///     页面据此把整张卡隐藏，而不是留下一行只能选「不使用名单」的下拉框。
+    /// </summary>
+    public bool HasRosters { get; private set; }
+
     /// <summary>重建候选值，并把选中项落回配置里的默认值（未配置时落到第一份并写回配置）。</summary>
     public void Refresh(ComboBox? selector)
     {
         var names = GetListNames();
+        HasRosters = names.Count > 0;
         _syncing = true;
         try
         {
@@ -138,15 +149,12 @@ public sealed class DefaultRosterSettingSource
 
     private List<string> GetListNames()
     {
-        var directory = Utils.GetDirectoryPath("list", _listDirectory);
-        if (!Directory.Exists(directory))
-            return [];
+        var names = string.Equals(_listDirectory, "lottery_list", StringComparison.Ordinal)
+            ? _catalogManager.GetPrizeListNames()
+            : _catalogManager.GetStudentListNames();
 
-        return Directory.GetFiles(directory, "*.json")
-            .OrderBy(Path.GetFileName)
-            .Select(Path.GetFileNameWithoutExtension)
+        return names
             .Where(name => !string.IsNullOrWhiteSpace(name))
-            .OfType<string>()
             .ToList();
     }
 }

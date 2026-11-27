@@ -705,4 +705,58 @@
   <data name="M_PrioritizeClassWarning" xml:space="preserve">
     <value>信頼性が低下する可能性があります：切り替えた抽選はサーバーで固定された正式公証ではなくなり、ローカル熵まで切り替わった場合は熵源が差し替えられていないことを示せません。証明には実際に使った来源が記録されますが、選択したモードより弱い可能性があります</value>
   </data>
+  <data name="M_FormalNotarizationUnsupportedForOrchestration" xml:space="preserve">
+    <value>正式公証では編成抽選を利用できません。ランダムまたは公平抽選に切り替えて再試行してください</value>
+  </data>
+  <data name="M_FormalNotarizationRosterMissing" xml:space="preserve">
+    <value>正式公証には現在の抽選名簿と一致する名簿ダイジェストが必要です</value>
+  </data>
+  <data name="M_FormalNotarizationAlgorithmUnsupported" xml:space="preserve">
+    <value>選択したアルゴリズムは正式公証に登録されていません</value>
+  </data>
+  <data name="C_OpenProofPlayback">
+    <value>証明デモセンターを開く</value>
+  </data>
+  <data name="C_ProofPlaybackTime">
+    <value>時刻</value>
+  </data>
+  <data name="C_ProofPlaybackKind">
+    <value>種類</value>
+  </data>
+  <data name="C_ProofPlaybackAlgorithm">
+    <value>アルゴリズム</value>
+  </data>
+  <data name="C_ProofPlaybackCandidates">
+    <value>候補数</value>
+  </data>
+  <data name="C_ProofPlaybackResults">
+    <value>結果数</value>
+  </data>
+  <data name="C_ProofPlaybackStatus">
+    <value>状態</value>
+  </data>
+  <data name="C_ProofPlaybackProofId">
+    <value>ProofId</value>
+  </data>
+  <data name="O_ProofPlaybackStudent">
+    <value>点呼</value>
+  </data>
+  <data name="O_ProofPlaybackPrize">
+    <value>抽選</value>
+  </data>
+  <data name="O_ProofPlaybackNumber">
+    <value>乱数</value>
+  </data>
+  <data name="O_ProofPlaybackDraw">
+    <value>抽選</value>
+  </data>
+  <data name="C_ProofPlaybackNumberAlgorithm">
+    <value>範囲内ランダム</value>
+  </data>
+  <data name="C_ProofPlaybackUnknownAlgorithm">
+    <value>不明なアルゴリズム</value>
+  </data>
+  <data name="C_ProofPlaybackGroupAlgorithm">
+    <value>グループ均等、メンバー均等</value>
+  </data>
 </root>

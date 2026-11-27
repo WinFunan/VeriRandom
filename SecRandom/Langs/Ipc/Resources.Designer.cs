@@ -3,7 +3,7 @@ using System.Resources;
 
 namespace SecRandom.Langs.Ipc;
 
-public static class Resources
+public static partial class Resources
 {
     private static readonly ResourceManager Manager = new("SecRandom.Langs.Ipc.Resources", typeof(Resources).Assembly);
     private static string Text(string key) => Manager.GetString(key, CultureInfo.CurrentUICulture) ?? key;

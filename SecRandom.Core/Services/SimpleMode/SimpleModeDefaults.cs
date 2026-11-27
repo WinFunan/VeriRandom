@@ -31,7 +31,7 @@ public static class SimpleModeDefaults
     /// <summary>默认配置模型。所有读取都只读，调用方不得写入。</summary>
     public static MainConfigModel Model => LazyModel.Value;
 
-    /// <summary>简洁模式下点名控件显隐使用的默认「更多设置」（全部控件默认可见）。</summary>
+    /// <summary>简洁模式下点名控件显隐使用的默认「更多设置」。</summary>
     public static MoreSettingsConfig MoreSettings => Model.MoreSettings;
 
     /// <summary>简洁模式下浮窗外观使用的默认浮窗设置。</summary>
@@ -66,6 +66,9 @@ public static class SimpleModeDefaults
 
     /// <summary>简洁模式下抽奖设置使用的默认值。</summary>
     public static LotterySettingsConfig LotterySettings => Model.LotterySettings;
+
+    /// <summary>简洁模式下随机数抽取使用的默认值。</summary>
+    public static RandomNumberSettingsConfig RandomNumberSettings => Model.RandomNumberSettings;
 
     /// <summary>简洁模式下抽取设置使用的默认「公平抽取设置」。</summary>
     public static FairDrawSettingsConfig FairDrawSettings => Model.FairDrawSettings;

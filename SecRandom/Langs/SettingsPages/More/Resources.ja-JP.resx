@@ -180,4 +180,46 @@
   <data name="C_LotteryHistoryGroupSelector">
     <value>抽選ページに履歴記録グループ選択を表示</value>
   </data>
+  <data name="S_OverviewData">
+    <value>概要データ</value>
+  </data>
+  <data name="S_OverviewData_D">
+    <value>概要の累計抽選統計を履歴レコードとは別に保存します</value>
+  </data>
+  <data name="C_ClearOverview">
+    <value>概要データを消去</value>
+  </data>
+  <data name="M_ClearOverview_Title">
+    <value>概要データを消去します</value>
+  </data>
+  <data name="M_ClearOverview_Content">
+    <value>点呼、抽選、乱数の累計統計を消去します。履歴レコードは削除されません</value>
+  </data>
+  <data name="M_ClearOverview_Failed">
+    <value>概要データの消去に失敗しました</value>
+  </data>
+  <data name="C_ClearOverview_All">
+    <value>すべて消去</value>
+  </data>
+  <data name="C_ClearOverview_RollCall">
+    <value>点呼</value>
+  </data>
+  <data name="C_ClearOverview_Lottery">
+    <value>抽選</value>
+  </data>
+  <data name="C_ClearOverview_RandomNumbers">
+    <value>乱数</value>
+  </data>
+  <data name="M_ClearOverview_RollCallContent">
+    <value>すべての点呼リストの概要統計を消去します。履歴レコードは削除されません</value>
+  </data>
+  <data name="M_ClearOverview_LotteryContent">
+    <value>すべての賞品プールの概要統計を消去します。履歴レコードは削除されません</value>
+  </data>
+  <data name="M_ClearOverview_RandomNumbersContent">
+    <value>乱数の概要統計を消去します。履歴レコードは削除されません</value>
+  </data>
+  <data name="M_ClearOverview_ProfileContent">
+    <value>「{0}」の概要統計を消去します。履歴レコードは削除されません</value>
+  </data>
 </root>

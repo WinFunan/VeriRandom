@@ -14,7 +14,7 @@ namespace SecRandom.Langs.Fullscreen;
 ///     （Avalonia 的 XAML 标记编译与 resx 生成不会替我们检查这一点）。
 ///     取词条时不缓存结果：窗口每次打开都重新读，切换语言后重开窗口即可生效。
 /// </remarks>
-internal static class Resources
+internal static partial class Resources
 {
     private static readonly ResourceManager Manager =
         new("SecRandom.Langs.Fullscreen.Resources", typeof(Resources).Assembly);

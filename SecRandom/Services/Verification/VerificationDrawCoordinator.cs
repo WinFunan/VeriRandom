@@ -13,6 +13,7 @@ using SecRandom.Core.Models.Verification;
 using SecRandom.Core.Services.Config;
 using SecRandom.Core.Services.Draw;
 using SecRandom.Core.Services.Draw.Exceptions;
+using SecRandom.Core.Services.Orchestration;
 using SecRandom.Core.Services.Verification;
 using SecRandom.Shared.Models.Profile;
 using SecRandom.Shared.Models.Verification;
@@ -47,7 +48,9 @@ public sealed class VerificationDrawCoordinator(
         Guid? parentProofId = null,
         string courseName = "",
         string? historyGroup = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DrawMode? drawModeOverride = null,
+        string? channel = null)
     {
         var verificationMode = configHandler.Data.General.Verification.Mode;
         var includeInternalRules = verificationMode != VerificationMode.FormalNotarized;
@@ -55,7 +58,8 @@ public sealed class VerificationDrawCoordinator(
         VerificationDrawInput input;
         try
         {
-            input = drawEngine.CreateStudentVerificationInput(count, candidates, drawSettingsType, courseName, includeInternalRules, rosterDigest, historyGroup);
+            input = drawEngine.CreateStudentVerificationInput(count, candidates, drawSettingsType, courseName,
+                includeInternalRules, rosterDigest, historyGroup, drawModeOverride);
         }
         catch (NoEligibleCandidatesException exception)
         {
@@ -66,6 +70,37 @@ public sealed class VerificationDrawCoordinator(
         }
 
         return await DrawAsync(input, candidates, exportContext, parentProofId, verificationMode, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    /// <summary>
+    ///     Verifies a draw whose candidate order was decided by an orchestration rule. The order itself is
+    ///     part of the proof input, so a replay must not re-sort it.
+    /// </summary>
+    public async Task<VerificationDrawOutcome<Student>?> DrawOrchestratedStudentsAsync(
+        IReadOnlyList<Student> ordered,
+        int round,
+        int roundCount,
+        DrawProofExportContext exportContext,
+        string courseName = "",
+        string? historyGroup = null,
+        CancellationToken cancellationToken = default,
+        string channel = "roll-call")
+    {
+        ArgumentNullException.ThrowIfNull(ordered);
+        if (configHandler.Data.General.Verification.Mode == VerificationMode.FormalNotarized)
+            throw new InvalidOperationException("Formal notarization does not support orchestrated draws.");
+        if (ordered.Count == 0)
+            return null;
+
+        var verificationMode = configHandler.Data.General.Verification.Mode;
+        var rosterDigest = ComputeStudentRosterDigest(exportContext.ListName, profileService.StudentListConfig);
+        var history = new Dictionary<Guid, (int Count, DateTime? LastDrawn)>(ordered.Count);
+        foreach (var entry in drawEngine.GetStudentHistoryFigures(ordered, courseName, historyGroup))
+            history[entry.Key] = (entry.Value.Count, entry.Value.LastDrawn);
+        var input = OrchestrationVerification.CreateStudentInput(
+            ordered, round, roundCount, history, rosterDigest, courseName, historyGroup);
+        return await DrawAsync(input, ordered, exportContext, null, verificationMode, cancellationToken)
             .ConfigureAwait(false);
     }
 

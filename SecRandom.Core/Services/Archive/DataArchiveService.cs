@@ -11,10 +11,13 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using SecRandom.Core.Abstraction;
 using SecRandom.Core.Abstraction.Services;
+using SecRandom.Core.Enums;
 using SecRandom.Core.Helpers;
 using SecRandom.Core.Models;
 using SecRandom.Core.Models.SubConfigs.General;
 using SecRandom.Core.Services.Config;
+using SecRandom.Core.Services.HistoryStore;
+using SecRandom.Core.Services.Orchestration;
 using SecRandom.Core.Services.Profiles;
 using SecRandom.Shared;
 using SecRandom.Shared.Abstraction;
@@ -50,29 +53,22 @@ public sealed class DataArchiveService(
     ///     library was removed, so `theme`/`themes` are neither exported nor committed, and legacy
     ///     archives that still list them are skipped entry by entry instead of failing.
     /// </summary>
+    /// <summary>
+    ///     Arrangement lists (编排名单) live under <c>config/</c> but are the one <c>config</c> segment committed as a
+    ///     directory, so they need their own root: <see cref="GetRoots" /> otherwise folds every <c>config/</c> path
+    ///     into <c>config/settings.json</c> and the section would silently disappear on import.
+    /// </summary>
+    private const string OrchestrationRoot = "config/orchestration";
+    private const string OrchestrationDatabasePath = "config/orchestration.sro";
+    private const string OverviewPath = "config/overview.json";
+
     private static readonly string[] AllDataRoots =
     [
-        "config/settings.json", "config/device-uuid.json", "list", "history", "TEMP", "proofs", "audio", "CSES", "images",
-        "Language", "logs", "texts"
+        "config/settings.json", "config/device-uuid.json", OverviewPath, OrchestrationDatabasePath, OrchestrationRoot, "list", "history", "TEMP", "proofs",
+        "audio", "CSES", "images", "Language", "logs", "texts"
     ];
 
-    /// <summary>
-    ///     Hard ceiling for account cloud backups: the portable data a cloud archive may ever carry.
-    ///     It deliberately omits the device identity, the generated voice cache, draw proofs, theme
-    ///     resources, and logs, because a cloud archive must never re-identify another device or carry
-    ///     regenerable/diagnostic payloads. Plugins, security credentials, and staging directories are
-    ///     excluded by <see cref="IsManagedPath" /> for every archive kind, and logs are never
-    ///     committed by a restore either.
-    /// </summary>
-    public static readonly string[] CloudBackupRoots =
-    [
-        "config/settings.json", "list", "history", "TEMP", "audio/music", "CSES", "images", "Language", "proofs", "texts"
-    ];
-
-    /// <summary>Cloud roots whose content has no row in the cloud backup-content selection.</summary>
-    private static readonly string[] AlwaysSelectedCloudRoots = ["TEMP", "Language"];
-
-    /// <summary>Device-identity path that cloud restore must never commit, even if an archive carries it.</summary>
+    /// <summary>Device-identity path that no restore may commit even if an archive carries it.</summary>
     private const string DeviceUuidPath = "config/device-uuid.json";
 
     private readonly string _dataDirectory = Utils.DataRoot;
@@ -101,65 +97,6 @@ public sealed class DataArchiveService(
     public Task<string> ExportAllDataAsync(string destinationPath, CancellationToken cancellationToken = default)
     {
         return Task.Run(() => CreateArchive(destinationPath, ArchiveKind.AllData, AllDataRoots, cancellationToken), cancellationToken);
-    }
-
-    /// <summary>
-    ///     Resolves the cloud archive root set from the dedicated cloud backup-content selection.
-    ///     <see cref="CloudBackupRoots" /> stays the hard ceiling, so the device identity, the voice
-    ///     cache, and logs are never uploaded even when the local backup includes them.
-    /// </summary>
-    public static IReadOnlyList<string> ResolveCloudBackupRoots(BackupConfig backup)
-    {
-        ArgumentNullException.ThrowIfNull(backup);
-        var selection = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        if (backup.CloudIncludeConfig) selection.Add("config/settings.json");
-        // 全屏渠道的文案库跟着「配置」一起上云：它是一份小的文本清单，属于通知与外观配置的一部分，
-        // 而且没为它单开一行勾选——单开一行会把云备份内容选择从 7 行变成 8 行，属于另一件事。
-        if (backup.CloudIncludeConfig) selection.Add("texts");
-        if (backup.CloudIncludeList) selection.Add("list");
-        if (backup.CloudIncludeHistory) selection.Add("history");
-        if (backup.CloudIncludeAudio) selection.Add("audio");
-        if (backup.CloudIncludeCses) selection.Add("CSES");
-        if (backup.CloudIncludeImages) selection.Add("images");
-        if (backup.CloudIncludeProofs) selection.Add("proofs");
-
-        return CloudBackupRoots
-            .Where(root => AlwaysSelectedCloudRoots.Contains(root, StringComparer.OrdinalIgnoreCase)
-                           || selection.Contains(root)
-                           || selection.Any(chosen => root.StartsWith(chosen + "/", StringComparison.OrdinalIgnoreCase)))
-            .ToArray();
-    }
-
-    /// <summary>The cloud root set the current cloud backup-content selection resolves to.</summary>
-    public IReadOnlyList<string> GetCloudBackupRoots() => ResolveCloudBackupRoots(configHandler.Data.General.Backup);
-
-    /// <summary>
-    ///     Creates the account cloud-sync package from the cloud backup-content selection. The archive
-    ///     is a normal v3 archive with <see cref="ArchiveKind.CloudBackup" />, and its root set is
-    ///     capped by <see cref="CloudBackupRoots" />, so an upload never carries plugins, the voice
-    ///     cache, the device identity, credentials, or logs.
-    /// </summary>
-    public Task<string> ExportCloudBackupAsync(string destinationPath, CancellationToken cancellationToken = default)
-    {
-        var roots = GetCloudBackupRoots();
-        return Task.Run(() => CreateArchive(destinationPath, ArchiveKind.CloudBackup, roots, cancellationToken), cancellationToken);
-    }
-
-    /// <summary>
-    ///     Read-only inspection for a downloaded cloud backup. A valid v3 archive of any other kind is
-    ///     reported as unsupported instead of being silently restore-equivalent to a cloud package.
-    /// </summary>
-    public Task<ImportInspection> InspectCloudBackupAsync(string sourcePath, CancellationToken cancellationToken = default)
-    {
-        return Task.Run(() =>
-        {
-            var inspection = InspectArchive(sourcePath, cancellationToken);
-            return inspection.Kind == ArchiveKind.CloudBackup
-                ? inspection
-                : new ImportInspection(ArchiveFormat.Unknown, inspection.Kind, inspection.ProducerVersion,
-                    inspection.FileCount, inspection.UncompressedBytes, [],
-                    ["该文件不是云端备份归档。"]);
-        }, cancellationToken);
     }
 
     public Task<ImportInspection> InspectSettingsAsync(string sourcePath, CancellationToken cancellationToken = default)
@@ -213,17 +150,6 @@ public sealed class DataArchiveService(
         return Task.Run(() => ImportArchive(sourcePath, createSnapshot: true, cancellationToken), cancellationToken);
     }
 
-    /// <summary>
-    ///     Restores a downloaded cloud backup. Only <see cref="ArchiveKind.CloudBackup" /> archives are
-    ///     accepted, and the device identity is filtered out of the commit roots even when a crafted
-    ///     archive contains it, so a cloud restore can never overwrite this device's identity.
-    /// </summary>
-    public Task<ImportResult> ImportCloudBackupAsync(string sourcePath, CancellationToken cancellationToken = default)
-    {
-        return Task.Run(() => ImportArchive(sourcePath, createSnapshot: true, cancellationToken,
-            requiredKind: ArchiveKind.CloudBackup, excludeDeviceIdentity: true), cancellationToken);
-    }
-
     public string CreateManualBackup(IReadOnlyCollection<string> roots)
     {
         if (roots.Count == 0)
@@ -239,6 +165,7 @@ public sealed class DataArchiveService(
         {
             roots.Add("config/settings.json");
             roots.Add("config/device-uuid.json");
+            roots.Add(OverviewPath);
             // 全屏渠道的文案库跟「配置」一起备份：数据量很小，且用户把它当成通知配置的一部分。
             roots.Add("texts");
         }
@@ -261,8 +188,7 @@ public sealed class DataArchiveService(
         return Task.Run(() => ImportArchive(sourcePath, createSnapshot: true, cancellationToken), cancellationToken);
     }
 
-    private ImportResult ImportArchive(string sourcePath, bool createSnapshot, CancellationToken cancellationToken,
-        ArchiveKind? requiredKind = null, bool excludeDeviceIdentity = false)
+    private ImportResult ImportArchive(string sourcePath, bool createSnapshot, CancellationToken cancellationToken)
     {
         lock (_archiveOperationLock)
         {
@@ -272,10 +198,10 @@ public sealed class DataArchiveService(
                 var inspection = InspectArchive(sourceCopy, cancellationToken);
                 if (inspection.Kind == ArchiveKind.Diagnostic)
                     throw new InvalidDataException("诊断数据不能导入。");
+                if (inspection.Kind == ArchiveKind.CloudBackup)
+                    throw new InvalidDataException("云端备份已停止支持，该归档不能再导入。");
                 if (!inspection.IsSupportedV3)
                     throw CreateUnsupportedVersionException(inspection);
-                if (requiredKind is { } kind && inspection.Kind != kind)
-                    throw new InvalidDataException("该文件不是云端备份归档。");
 
                 var staging = Path.Combine(_dataDirectory, ".import-staging", Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(staging);
@@ -295,11 +221,8 @@ public sealed class DataArchiveService(
                     var rootsToCommit = inspection.Kind == ArchiveKind.AllData
                         ? AllDataRoots
                         : inspection.Roots;
-                    if (excludeDeviceIdentity)
-                        rootsToCommit = rootsToCommit
-                            .Where(root => !root.Equals(DeviceUuidPath, StringComparison.OrdinalIgnoreCase))
-                            .ToArray();
                     CommitCandidate(staging, rootsToCommit, inspection.Kind == ArchiveKind.AllData, warnings);
+                    MigrateLegacyProfiles();
                     ReloadCoreRuntimeState();
                     warnings.AddRange(postImportHooks.OnAllDataImported());
                     return new ImportResult(snapshot, importedFiles, warnings, []);
@@ -456,13 +379,21 @@ public sealed class DataArchiveService(
         var fileLength = new FileInfo(source).Length;
         sourceBytes = checked(sourceBytes + fileLength);
         EnsureTransferSize(sourceBytes, "archive export");
-        var entry = archive.CreateEntry(entryPath, CompressionLevel.SmallestSize);
+        var compression = IsSqlitePayload(entryPath) ? CompressionLevel.NoCompression : CompressionLevel.SmallestSize;
+        var entry = archive.CreateEntry(entryPath, compression);
         // 日志等应用自己仍在写入的文件必须用宽松共享读取，否则导出的整个归档会因共享冲突失败
         using var input = SharedFileReader.OpenRead(source);
         using var output = entry.Open();
         var hash = CopyAndHash(input, output, cancellationToken, out var length, MaxTransferBytes);
         files.Add(new ArchiveFileEntry { Path = entryPath, Length = length, Sha256 = hash });
     }
+
+    private static bool IsSqlitePayload(string path) =>
+        path.EndsWith(".srl", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".srhdb", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".sro", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith("-wal", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith("-shm", StringComparison.OrdinalIgnoreCase);
 
     private int ExtractCurrentArchive(string sourcePath, string staging, CancellationToken cancellationToken)
     {
@@ -575,6 +506,55 @@ public sealed class DataArchiveService(
         }
     }
 
+    private void MigrateLegacyProfiles()
+    {
+        MigrateLegacyProfiles(ProfileRosterKind.RollCall,
+            ProfileRosterDatabase.GetProfileNames(ProfileRosterKind.RollCall, logger),
+            (name, logger) => ProfileRosterDatabase.MigrateLegacyJsonIfPresent(name, ProfileRosterKind.RollCall, logger));
+        MigrateLegacyProfiles(ProfileRosterKind.Lottery,
+            ProfileRosterDatabase.GetProfileNames(ProfileRosterKind.Lottery, logger),
+            (name, logger) => ProfileRosterDatabase.MigrateLegacyJsonIfPresent(name, ProfileRosterKind.Lottery, logger));
+        MigrateLegacyHistories(HistoryGroupKind.RollCall,
+            ProfileHistoryPaths.EnumerateProfileNames(HistoryGroupKind.RollCall),
+            (name, logger) => ProfileHistoryDatabase.MigrateLegacyJsonIfPresent(name, HistoryGroupKind.RollCall, logger));
+        MigrateLegacyHistories(HistoryGroupKind.Lottery,
+            ProfileHistoryPaths.EnumerateProfileNames(HistoryGroupKind.Lottery),
+            (name, logger) => ProfileHistoryDatabase.MigrateLegacyJsonIfPresent(name, HistoryGroupKind.Lottery, logger));
+        try
+        {
+            OrchestrationStore.MigrateLegacyProfiles();
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "导入后迁移编排名单失败。");
+        }
+    }
+
+    private void MigrateLegacyProfiles<TKind>(
+        TKind kind,
+        IReadOnlyList<string> names,
+        Action<string, ILogger> migrate)
+        where TKind : struct, Enum
+    {
+        foreach (var name in names)
+        {
+            try
+            {
+                migrate(name, logger);
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(exception, "导入后迁移名单失败：{ProfileName} ({Kind})", name, kind);
+            }
+        }
+    }
+
+    private void MigrateLegacyHistories(
+        HistoryGroupKind kind,
+        IReadOnlyList<string> names,
+        Action<string, ILogger> migrate) =>
+        MigrateLegacyProfiles(kind, names, migrate);
+
     private void ReloadConfiguredProfiles()
     {
         var defaultClass = configHandler.Data.RollCallSettings.DefaultClass;
@@ -644,19 +624,33 @@ public sealed class DataArchiveService(
         // 所以保护开着时一律先过一次新鲜验证，而不是只在那份归档里恰好有 settings.json 时才问。
         AuthorizeImport();
 
-        foreach (var path in Directory.Exists(Path.Combine(staging, "list"))
-                     ? Directory.EnumerateFiles(Path.Combine(staging, "list"), "*.json", SearchOption.AllDirectories)
-                     : [])
+        // Legacy roster/history JSON remains importable, but SQLite databases and their sidecars are
+        // opaque archive payloads. In particular, *.json.migrated is a rollback copy, not a JSON
+        // profile, so do not parse it during staging validation.
+        foreach (var path in EnumerateJsonFiles(Path.Combine(staging, "list")))
             using (JsonDocument.Parse(File.ReadAllText(path))) { }
-        foreach (var path in Directory.Exists(Path.Combine(staging, "history"))
-                     ? Directory.EnumerateFiles(Path.Combine(staging, "history"), "*.json", SearchOption.AllDirectories)
-                     : [])
+        foreach (var path in EnumerateJsonFiles(Path.Combine(staging, "history")))
             using (JsonDocument.Parse(File.ReadAllText(path))) { }
+
+        // 编排名单整段是这台机器上的数据：坏 JSON 在导入后只会静默变成"没有名单"，所以提交前先解析一次。
+        var orchestrationDirectory = Path.Combine(staging, OrchestrationRoot.Replace('/', Path.DirectorySeparatorChar));
+        if (Directory.Exists(orchestrationDirectory))
+            foreach (var path in Directory.EnumerateFiles(orchestrationDirectory, "*.json", SearchOption.AllDirectories))
+                using (JsonDocument.Parse(File.ReadAllText(path))) { }
     }
 
     /// <summary>
     ///     归档里可能没有 settings.json（例如只带名单的归档），此时没有可比较的安全设置。
     /// </summary>
+    private static IEnumerable<string> EnumerateJsonFiles(string directory)
+    {
+        if (!Directory.Exists(directory))
+            return [];
+
+        return Directory.EnumerateFiles(directory, "*.json", SearchOption.AllDirectories)
+            .Where(path => !path.EndsWith(".json.migrated", StringComparison.OrdinalIgnoreCase));
+    }
+
     private static MainConfigModel? ReadCandidateSettings(string staging)
     {
         var settings = Path.Combine(staging, "config", "settings.json");
@@ -768,13 +762,17 @@ public sealed class DataArchiveService(
     private static bool IsFixedFileRoot(string path)
     {
         return path.Equals("config/settings.json", StringComparison.OrdinalIgnoreCase)
-               || path.Equals(DeviceUuidPath, StringComparison.OrdinalIgnoreCase);
+               || path.Equals(DeviceUuidPath, StringComparison.OrdinalIgnoreCase)
+               || path.Equals(OverviewPath, StringComparison.OrdinalIgnoreCase)
+               || path.Equals(OrchestrationDatabasePath, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsDescendantOfFixedFileRoot(string path)
     {
         return path.StartsWith("config/settings.json/", StringComparison.OrdinalIgnoreCase)
-               || path.StartsWith(DeviceUuidPath + "/", StringComparison.OrdinalIgnoreCase);
+               || path.StartsWith(DeviceUuidPath + "/", StringComparison.OrdinalIgnoreCase)
+               || path.StartsWith(OverviewPath + "/", StringComparison.OrdinalIgnoreCase)
+               || path.StartsWith(OrchestrationDatabasePath + "/", StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool IsManagedPath(string path)
@@ -789,11 +787,21 @@ public sealed class DataArchiveService(
 
     private static IReadOnlyList<string> GetRoots(IEnumerable<string> paths)
     {
-        return paths.Select(NormalizePath).Select(path => path.StartsWith("config/", StringComparison.OrdinalIgnoreCase)
-                ? path.Equals("config/device-uuid.json", StringComparison.OrdinalIgnoreCase)
-                    ? "config/device-uuid.json"
-                    : "config/settings.json"
-                : path.Split('/')[0])
+        return paths.Select(NormalizePath).Select(path =>
+            {
+                if (!path.StartsWith("config/", StringComparison.OrdinalIgnoreCase))
+                    return path.Split('/')[0];
+                if (path.Equals(DeviceUuidPath, StringComparison.OrdinalIgnoreCase))
+                    return DeviceUuidPath;
+                if (path.Equals(OverviewPath, StringComparison.OrdinalIgnoreCase))
+                    return OverviewPath;
+                if (path.Equals(OrchestrationDatabasePath, StringComparison.OrdinalIgnoreCase))
+                    return OrchestrationDatabasePath;
+                // 编排列表是 config/ 下唯一按目录提交的段：折叠成 settings.json 会让整段顺序名单在导入时被丢掉。
+                if (path.StartsWith(OrchestrationRoot, StringComparison.OrdinalIgnoreCase))
+                    return OrchestrationRoot;
+                return "config/settings.json";
+            })
             .Where(IsManagedPath).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 

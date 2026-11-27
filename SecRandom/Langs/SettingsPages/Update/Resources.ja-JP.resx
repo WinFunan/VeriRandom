@@ -210,4 +210,7 @@
   <data name="M_UnknownPackageKind">
     <value>更新マニフェストに不明なインストーラー形式があります。</value>
   </data>
+  <data name="M_DataRootInsidePayload">
+    <value>データフォルダーが今回の更新で置き換えるバージョンフォルダー内にあるため、更新すると見失います。先に「設定 → 一般 → 保存場所」でデータフォルダーを移動してから、更新を再試行してください。</value>
+  </data>
 </root>

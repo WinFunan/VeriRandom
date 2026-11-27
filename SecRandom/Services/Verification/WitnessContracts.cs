@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using SecRandom.Shared.Models.Verification;
@@ -12,6 +13,13 @@ public sealed class WitnessReceipt
     public string PayloadHash { get; init; } = string.Empty;
     public string AuditPayloadHash { get; init; } = string.Empty;
     public string ProofHash { get; init; } = string.Empty;
+    public string? LockReceiptHash { get; init; }
+    public string? CandidatePoolCommitment { get; init; }
+    public string? RosterDigest { get; init; }
+    public string? AlgorithmSpecId { get; init; }
+    public string? AlgorithmSpecHash { get; init; }
+    public string? ClientNonce { get; init; }
+    public string? ServerNonce { get; init; }
     public VerificationProofMode Mode { get; init; }
     public string KeyId { get; init; } = string.Empty;
     public DateTimeOffset AttestedAtUtc { get; init; }
@@ -40,7 +48,7 @@ public sealed class WitnessChainAnchor
     public int Breaks { get; init; }
 }
 
-public sealed record WitnessAttestationResult(string Receipt, WitnessChainAnchor? Chain);
+public sealed record WitnessAttestationResult(string Receipt, WitnessChainAnchor? Chain = null);
 
 public sealed class FormalNotarizationRequest
 {
@@ -50,10 +58,25 @@ public sealed class FormalNotarizationRequest
     public string ZeroSeedRequest { get; init; } = string.Empty;
     public string AuditPayload { get; init; } = string.Empty;
     public string ClientNonce { get; init; } = string.Empty;
+    public string AlgorithmSpecId { get; init; } = string.Empty;
+    public string AlgorithmSpecHash { get; init; } = string.Empty;
+    public string AlgorithmEngineVersion { get; init; } = string.Empty;
+    public string AlgorithmId { get; init; } = string.Empty;
+    public string CandidatePoolCommitment { get; init; } = string.Empty;
+    public string RosterDigest { get; init; } = string.Empty;
 
-    // The local chain head held before this notarization. The service only records it so the chain anchor
-    // covers formal draws as well; it never takes part in the locked-input comparison.
-    public long ChainIndex { get; init; }
+    // Readable context for the formal proof the service builds. It is part of the request because the notarized
+    // document is signed on the server: a block added only after the response could not be covered by that
+    // signature. An older service ignores the property and answers with the v1 proof it has always produced.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public DrawProofContext? Context { get; init; }
+
+    // Legacy chain position fields kept on the wire contract only: this build keeps no local proof chain,
+    // so they stay null and are omitted from the request. The service never used them for locking.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public long? ChainIndex { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? ChainHash { get; init; }
 }
 
@@ -72,6 +95,13 @@ public sealed class FormalLockReceipt
     public string InputHash { get; init; } = string.Empty;
     public string RequestHash { get; init; } = string.Empty;
     public string AuditPayloadHash { get; init; } = string.Empty;
+    public string CandidatePoolCommitment { get; init; } = string.Empty;
+    public string RosterDigest { get; init; } = string.Empty;
+    public string ContextHash { get; init; } = string.Empty;
+    public string AlgorithmSpecId { get; init; } = string.Empty;
+    public string AlgorithmSpecHash { get; init; } = string.Empty;
+    public string AlgorithmEngineVersion { get; init; } = string.Empty;
+    public string AlgorithmId { get; init; } = string.Empty;
     public string ClientNonce { get; init; } = string.Empty;
     public string ServerNonce { get; init; } = string.Empty;
     public DateTimeOffset LockedAtUtc { get; init; }

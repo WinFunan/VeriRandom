@@ -69,15 +69,21 @@ public sealed class ProofReplayTests
     public void ChangingARecordedWeightChangesTheReplayedResult()
     {
         var input = CreateInput();
-        var drawn = new ManagedVerificationKernel().Draw(input, Seed);
-        var payload = VerificationWireCodec.EncodeProofPayload(input, Seed, drawn.Winners);
 
         // The first candidate's weight sits before the response frame; zeroing it removes that member's chance.
         // This must stay a decode success and a replay mismatch, never an exception.
-        var tampered = payload.ToArray();
-        var lastWeightByte = 49 + 0 * 45 + 40 + 7;
+        var first = input.Candidates[0];
+        var second = input.Candidates[1];
+        var tampered = VerificationWireCodec.EncodeProofPayload(
+            input,
+            Seed,
+            [new VerificationWinner(first.RecordId, first.OccurrenceIndex),
+             new VerificationWinner(second.RecordId, second.OccurrenceIndex)]);
+        // 候选记录布局：32 字节 RecordId + 4 字节出现序号 + 1 字节保底 + 8 字节权重。
+        // 把第一名候选的权重清零，却仍宣称它中选：重放只会在剩余权重里抽，必然出不了这个结果。
+        var weightOffset = 49 + 0 * 45 + 37;
         for (var index = 0; index < 8; index++)
-            tampered[lastWeightByte - index] = 0;
+            tampered[weightOffset + index] = 0;
 
         var report = ProofReplayService.Replay(tampered, VerificationProofMode.OfflineReproducible,
             VerificationWireCodec.AlgorithmEngineVersion);

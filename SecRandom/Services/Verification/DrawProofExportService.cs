@@ -124,31 +124,13 @@ public sealed class DrawProofExportService(
         }
     }
 
-    public static string CreateFileName(DrawProof proof, DrawProofExportContext context)
-    {
-        var timestamp = TimeZoneInfo.ConvertTime(proof.CreatedAtUtc, ChinaStandardTime);
-        var listName = SanitizeFilePart(context.ListName, "未命名名单");
-        var filters = context.FilterLabels
-            .Where(filter => !string.IsNullOrWhiteSpace(filter))
-            .Where(filter => !filter.StartsWith("状态=", StringComparison.Ordinal))
-            .Select(filter => SanitizeFilePart(filter, string.Empty))
-            .Where(filter => !string.IsNullOrWhiteSpace(filter))
-            .ToArray();
-        if (VerificationWireCodec.TryGetAlgorithmLabel(proof.AlgorithmId, out var algorithmLabel))
-            filters = [algorithmLabel, .. filters];
-        var filterText = SanitizeFilePart(
-            filters.Length == 0 ? "全部" : string.Join("、", filters),
-            "全部");
-        var fixedLength = timestamp.ToString("yyyyMMdd_HHmmss_fff").Length
-            + proof.ProofId.ToString("N")[..8].Length
-            + ".srproof.json".Length
-            + 3;
-        var availableLength = MaximumFileNameLength - fixedLength;
-        listName = Truncate(listName, Math.Max(1, availableLength / 2));
-        filterText = Truncate(filterText, Math.Max(1, availableLength - listName.Length));
+    public static string CreateFileName(DrawProof proof) =>
+        // 文件名会出现在资源管理器、备份包和客服截图里，所以它只能带时间与证明号：
+        // 名单名、筛选值和可读算法名都会泄露"谁被抽了"，必须留在证明正文里。
+        $"{TimeZoneInfo.ConvertTime(proof.CreatedAtUtc, ChinaStandardTime):yyyyMMdd_HHmmss_fff}_{proof.ProofId.ToString("N")[..8]}.srproof.json";
 
-        return $"{timestamp:yyyyMMdd_HHmmss_fff}_{listName}_{filterText}_{proof.ProofId.ToString("N")[..8]}.srproof.json";
-    }
+    /// <summary>上游调用点仍带导出上下文；上下文只影响证明正文，不参与文件名。</summary>
+    public static string CreateFileName(DrawProof proof, DrawProofExportContext context) => CreateFileName(proof);
 
     private void RemoveExpiredProofs(int retentionDays)
     {

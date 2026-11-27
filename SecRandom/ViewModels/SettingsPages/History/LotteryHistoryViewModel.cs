@@ -38,7 +38,6 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
     [ObservableProperty] private string _selectedMode = HistoryMode.Overview;
     [ObservableProperty] private HistoryGroupOption? _selectedHistoryGroupFilter;
     [ObservableProperty] private HistoryGroupOption? _selectedMoveTargetGroup;
-    [ObservableProperty] private string _newMoveTargetGroup = string.Empty;
     [ObservableProperty] private string _moveStatus = string.Empty;
 
     public LotteryHistoryViewModel(MainConfigHandler configHandler) : base(configHandler)
@@ -53,10 +52,12 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
     public ObservableCollection<HistoryModeOption> ModeOptions { get; } = [];
     public ObservableCollection<HistoryGroupOption> HistoryGroupOptions { get; } = [];
     public ObservableCollection<HistoryGroupOption> MoveTargetOptions { get; } = [];
-    public ObservableCollection<HistoryDisplayRow> Rows { get; } = [];
+    private readonly List<HistoryDisplayRow> _allRows = [];
+    public HistoryPagination Pagination { get; } = new();
+    public ObservableCollection<HistoryDisplayRow> Rows => Pagination.Rows;
 
     /// <summary>当前行里是否有记录带记录组标记；没有任何组时「记录组」列不必占用宽度。</summary>
-    public bool HasHistoryGroupRows => Rows.Any(row => !string.IsNullOrWhiteSpace(row.HistoryGroup));
+    public bool HasHistoryGroupRows => _allRows.Any(row => !string.IsNullOrWhiteSpace(row.HistoryGroup));
 
     /// <summary>
     ///     「记录组」列只在确实有记录带组时才有意义。总览模式的行是按奖品汇总出来的，
@@ -108,7 +109,8 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
 
     private void Load(string? preferredMode = null)
     {
-        Rows.Clear();
+        _allRows.Clear();
+        Pagination.SetRows(_allRows);
         _history = null;
         _prizeList = null;
         _prizeByKey = [];
@@ -221,8 +223,8 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
     }
 
     /// <summary>
-    ///     表格选中项变化时调用。只有逐条记录的行带 <see cref="HistoryDisplayRow.RecordId" />，
-    ///     总览模式的行是按奖品汇总的，没有对应记录，选中它们不会产生可移动的目标。
+    ///     表格选中项变化时调用。逐条记录的行带该条记录的 <see cref="HistoryDisplayRow.RecordId" />，
+    ///     总览行带的是这个奖品的历史键，因此总览里选中一个奖品也能整段移动。
     /// </summary>
     public void SetSelectedRows(IEnumerable<HistoryDisplayRow> rows)
     {
@@ -236,8 +238,8 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
 
     /// <summary>
     ///     「移到另一组」：只修改选中记录的记录组标记，不新增记录、不改变权重，
-    ///     因此直接调用档案目录的 Move API 而不是抽取提交流程。输入框填了组名就用输入的组名（可新建组），
-    ///     否则用下拉选中的目标组。
+    ///     因此直接调用档案目录的 Move API 而不是抽取提交流程。目标组只能从已有组里选；
+    ///     当前筛选到某个组时，只移动这个组里的记录，避免把看不见的其它组记录一起改掉。
     /// </summary>
     private void MoveSelectedHistoryGroup()
     {
@@ -246,15 +248,18 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
         if (_selectedRecordIds.Count == 0 || string.IsNullOrWhiteSpace(SelectedPoolName))
             return;
 
-        var targetGroup = NewMoveTargetGroup.Trim();
-        if (targetGroup.Length == 0)
-            targetGroup = SelectedMoveTargetGroup?.Value ?? string.Empty;
+        var targetGroup = SelectedMoveTargetGroup?.Value ?? string.Empty;
 
         try
         {
-            var moved = _catalogManager.MovePrizeHistoryGroup(SelectedPoolName, _selectedRecordIds.ToArray(), targetGroup);
-            NewMoveTargetGroup = string.Empty;
-            MoveStatus = string.Format(CultureInfo.CurrentCulture, GroupSR.S_HistoryGroup_MoveDone, moved);
+            var moved = _catalogManager.MovePrizeHistoryGroup(
+                SelectedPoolName,
+                _selectedRecordIds.ToArray(),
+                targetGroup,
+                GetSelectedHistoryGroupFilter());
+            MoveStatus = moved == 0
+                ? GroupSR.S_HistoryGroup_MoveNothing
+                : string.Format(CultureInfo.CurrentCulture, GroupSR.S_HistoryGroup_MoveDone, moved);
             Refresh();
         }
         catch (ArgumentException ex)
@@ -292,8 +297,9 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
 
     private void BuildRows()
     {
-        Rows.Clear();
+        _allRows.Clear();
         BuildRowsCore();
+        Pagination.SetRows(_allRows);
 
         OnPropertyChanged(nameof(HasHistoryGroupRows));
         OnPropertyChanged(nameof(ShouldShowHistoryGroupColumn));
@@ -307,7 +313,7 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
         if (mode == HistoryMode.Overview)
         {
             foreach (var prize in GetVisiblePrizes())
-                Rows.Add(BuildOverviewRow(prize));
+                _allRows.Add(BuildOverviewRow(prize));
 
             AddOrphanOverviewRows();
         }
@@ -317,7 +323,7 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
                 AddHistoryRows(prize);
 
             AddOrphanHistoryRows();
-            SortByTimeDesc(Rows);
+            SortByTimeDesc(_allRows);
         }
         else if (_prizeByKey.TryGetValue(mode, out var prize))
         {
@@ -327,15 +333,15 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
 
             var info = PrizeInfo.From(prize);
             foreach (var item in GetFilteredHistoryItems(history))
-                Rows.Add(BuildEventRow(info, item, _prizeIdPadWidth));
-            SortByTimeDesc(Rows);
+                _allRows.Add(BuildEventRow(info, item, _prizeIdPadWidth));
+            SortByTimeDesc(_allRows);
         }
         else if (_history.Prizes.TryGetValue(mode, out var target))
         {
             var info = ResolvePrizeInfo(mode);
             foreach (var item in GetFilteredHistoryItems(target))
-                Rows.Add(BuildEventRow(info, item, _prizeIdPadWidth));
-            SortByTimeDesc(Rows);
+                _allRows.Add(BuildEventRow(info, item, _prizeIdPadWidth));
+            SortByTimeDesc(_allRows);
         }
     }
 
@@ -349,6 +355,7 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
         var history = ResolveHistory(prize);
         return new HistoryDisplayRow
         {
+            RecordId = ProfileRecordIdentity.EnsureRecordId(prize),
             Id = FormatNumericId(prize.Id, _prizeIdPadWidth),
             Name = prize.Name,
             TotalCount = GetFilteredHistoryCount(history),
@@ -364,7 +371,7 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
 
         var info = PrizeInfo.From(prize);
         foreach (var item in GetFilteredHistoryItems(history))
-            Rows.Add(BuildEventRow(info, item, _prizeIdPadWidth));
+            _allRows.Add(BuildEventRow(info, item, _prizeIdPadWidth));
     }
 
     private ProfileHistory? ResolveHistory(Prize prize)
@@ -384,8 +391,9 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
         foreach (var (key, history) in _history.Prizes.Where(pair => !knownKeys.Contains(pair.Key)))
         {
             var info = ResolvePrizeInfo(key);
-            Rows.Add(new HistoryDisplayRow
+            _allRows.Add(new HistoryDisplayRow
             {
+                RecordId = key,
                 Id = FormatNumericId(info.Id, _prizeIdPadWidth),
                 Name = info.Name,
                 TotalCount = GetFilteredHistoryCount(history),
@@ -404,7 +412,7 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
         {
             var info = ResolvePrizeInfo(key);
             foreach (var item in GetFilteredHistoryItems(history))
-                Rows.Add(BuildEventRow(info, item, _prizeIdPadWidth));
+                _allRows.Add(BuildEventRow(info, item, _prizeIdPadWidth));
         }
     }
 
@@ -506,7 +514,7 @@ public sealed partial class LotteryHistoryViewModel : ViewModelBase
             ? FormatWeight(last.Weight)
             : string.Empty;
 
-    private static void SortByTimeDesc(ObservableCollection<HistoryDisplayRow> rows)
+    private static void SortByTimeDesc(List<HistoryDisplayRow> rows)
     {
         var sorted = rows.OrderByDescending(r => r.SortTime).ToList();
         rows.Clear();

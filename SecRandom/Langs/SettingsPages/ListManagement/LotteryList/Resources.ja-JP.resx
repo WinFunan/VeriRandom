@@ -290,4 +290,24 @@
   <data name="M_AddPrizeDuplicateSuccess">
     <value>賞品を追加しました。番号が重複しています</value>
   </data>
+  <data name="M_DeletePrizeShiftContent">
+    <value>現在の番号は {0} です。後ろの {1} 件の数字の番号をまとめて 1 つ前へ移動できます
+
+{2}</value>
+  </data>
+  <data name="M_DeletePrizeShiftPrimary">
+    <value>削除して番号を前へ移動</value>
+  </data>
+  <data name="M_DeletePrizeSecondary">
+    <value>削除のみ</value>
+  </data>
+  <data name="M_DeletePrizeShiftedSuccess">
+    <value>賞品を削除しました。{0} 件の番号を前へ移動しました</value>
+  </data>
+  <data name="C_NoList" xml:space="preserve">
+        <value>プールがありません</value>
+    </data>
+  <data name="C_NoList_D" xml:space="preserve">
+        <value>プールがありません。「新しいプール」をクリックして最初のプールを作成してください</value>
+    </data>
 </root>

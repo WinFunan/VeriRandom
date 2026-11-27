@@ -546,4 +546,538 @@
   <data name="S_HistoryGroup_Disabled" xml:space="preserve">
     <value>Record groups are not enabled; turn them on in History management</value>
   </data>
+  <data name="S_FairDrawMode" xml:space="preserve">
+    <value>Fair Draw Strategy</value>
+  </data>
+  <data name="S_FairDrawMode_D" xml:space="preserve">
+    <value>Uniform first draws only members at or below the average count; random first weights by the least-drawn member and caps any lead at two draws</value>
+  </data>
+  <data name="O_FairDrawModeUniform" xml:space="preserve">
+    <value>Uniform first</value>
+  </data>
+  <data name="O_FairDrawModeRandom" xml:space="preserve">
+    <value>Random first</value>
+  </data>
+  <data name="O_Orchestrated" xml:space="preserve">
+    <value>Orchestrated</value>
+  </data>
+  <data name="Page_RandomNumber" xml:space="preserve">
+    <value>Random numbers</value>
+  </data>
+  <data name="Section_RandomNumber_Defaults" xml:space="preserve">
+    <value>Default ranges</value>
+  </data>
+  <data name="S_RandomNumber_RollCallRange" xml:space="preserve">
+    <value>Roll-call default range</value>
+  </data>
+  <data name="S_RandomNumber_RollCallRange_D" xml:space="preserve">
+    <value>Number range applied when the roll-call page opens</value>
+  </data>
+  <data name="S_RandomNumber_RollCallCount" xml:space="preserve">
+    <value>Roll-call default count</value>
+  </data>
+  <data name="S_RandomNumber_RollCallCount_D" xml:space="preserve">
+    <value>Number of values drawn by default when the roll-call page opens</value>
+  </data>
+  <data name="S_RandomNumber_LotteryRange" xml:space="preserve">
+    <value>Lottery default range</value>
+  </data>
+  <data name="S_RandomNumber_LotteryRange_D" xml:space="preserve">
+    <value>Number range applied when the lottery page opens</value>
+  </data>
+  <data name="S_RandomNumber_LotteryCount" xml:space="preserve">
+    <value>Lottery default count</value>
+  </data>
+  <data name="S_RandomNumber_LotteryCount_D" xml:space="preserve">
+    <value>Number of values drawn by default when the lottery page opens</value>
+  </data>
+  <data name="C_RandomNumber_To" xml:space="preserve">
+    <value>to</value>
+  </data>
+  <data name="S_RandomNumber_ResetBehavior" xml:space="preserve">
+    <value>What reset clears</value>
+  </data>
+  <data name="S_RandomNumber_ResetBehavior_D" xml:space="preserve">
+    <value>Reset only affects drawn numbers and random-number statistics; roll-call and lottery roster history is always kept</value>
+  </data>
+  <data name="O_RandomNumber_ResetTemporaryOnly" xml:space="preserve">
+    <value>Drawn numbers only</value>
+  </data>
+  <data name="O_RandomNumber_ResetTemporaryAndStatistics" xml:space="preserve">
+    <value>Drawn numbers and random-number statistics</value>
+  </data>
+  <data name="Section_RandomNumber_Rules" xml:space="preserve">
+    <value>Draw Rules</value>
+  </data>
+  <data name="M_RandomNumber_Rules" xml:space="preserve">
+    <value>Every number is drawn with equal probability, repeat rules follow the current roll-call or lottery page, the span limit is 200, and roster history is never changed by a random-number reset</value>
+  </data>
+  <data name="Section_RandomNumber_Statistics" xml:space="preserve">
+    <value>Random-number Statistics</value>
+  </data>
+  <data name="S_RandomNumber_Statistics" xml:space="preserve">
+    <value>Cumulative statistics</value>
+  </data>
+  <data name="S_RandomNumber_Statistics_D" xml:space="preserve">
+    <value>Only committed number draws are counted; the most recent 100 records are kept</value>
+  </data>
+  <data name="M_RandomNumber_TotalRounds" xml:space="preserve">
+    <value>Total rounds</value>
+  </data>
+  <data name="M_RandomNumber_TotalDrawnCount" xml:space="preserve">
+    <value>Total numbers</value>
+  </data>
+  <data name="C_RandomNumber_ClearStatistics" xml:space="preserve">
+    <value>Clear statistics</value>
+  </data>
+  <data name="M_RandomNumber_NoStatistics" xml:space="preserve">
+    <value>No statistics yet</value>
+  </data>
+  <data name="Page_Orchestration" xml:space="preserve">
+    <value>Orchestration Draw</value>
+  </data>
+  <data name="S_Orchestration_List_D" xml:space="preserve">
+    <value>Each orchestration list binds one draw channel and one source list, matched automatically</value>
+  </data>
+  <data name="C_Orchestration_New" xml:space="preserve">
+    <value>New</value>
+  </data>
+  <data name="C_Orchestration_Sync" xml:space="preserve">
+    <value>Sync list</value>
+  </data>
+  <data name="C_Orchestration_Shuffle" xml:space="preserve">
+    <value>Shuffle order</value>
+  </data>
+  <data name="C_Orchestration_Delete" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="S_Orchestration_Target" xml:space="preserve">
+    <value>Draw channel</value>
+  </data>
+  <data name="S_Orchestration_Source" xml:space="preserve">
+    <value>Source list</value>
+  </data>
+  <data name="S_Orchestration_Name" xml:space="preserve">
+    <value>List name</value>
+  </data>
+  <data name="C_Orchestration_Create" xml:space="preserve">
+    <value>Create</value>
+  </data>
+  <data name="C_Orchestration_Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="S_Orchestration_Round" xml:space="preserve">
+    <value>Round</value>
+  </data>
+  <data name="S_Orchestration_RoundCount" xml:space="preserve">
+    <value>Rounds</value>
+  </data>
+  <data name="S_Orchestration_Round_D" xml:space="preserve">
+    <value>One round means everyone appears once; a reset also counts, up to 10 rounds</value>
+  </data>
+  <data name="C_Orchestration_Order" xml:space="preserve">
+    <value>Order</value>
+  </data>
+  <data name="C_Orchestration_Name" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="C_Orchestration_Excluded" xml:space="preserve">
+    <value>Excluded</value>
+  </data>
+  <data name="C_Orchestration_Skipped" xml:space="preserve">
+    <value>Skipped this round</value>
+  </data>
+  <data name="C_Orchestration_Position" xml:space="preserve">
+    <value>Draw position</value>
+  </data>
+  <data name="C_Orchestration_Weight" xml:space="preserve">
+    <value>Weight</value>
+  </data>
+  <data name="C_Orchestration_Note" xml:space="preserve">
+    <value>Note</value>
+  </data>
+  <data name="C_Orchestration_Empty" xml:space="preserve">
+    <value>No orchestration list yet</value>
+  </data>
+  <data name="C_Orchestration_Empty_D" xml:space="preserve">
+    <value>Create one first: pick a draw channel and a source list, members come in automatically</value>
+  </data>
+  <data name="C_Orchestration_Enable" xml:space="preserve">
+    <value>Enable</value>
+  </data>
+  <data name="C_Orchestration_Disable" xml:space="preserve">
+    <value>Disable</value>
+  </data>
+  <data name="C_Orchestration_AddMember" xml:space="preserve">
+    <value>Add arranged member</value>
+  </data>
+  <data name="C_Orchestration_AddPrize" xml:space="preserve">
+    <value>Add arranged prize</value>
+  </data>
+  <data name="O_Orchestration_TargetRollCall" xml:space="preserve">
+    <value>Roll call</value>
+  </data>
+  <data name="O_Orchestration_TargetLottery" xml:space="preserve">
+    <value>Lottery</value>
+  </data>
+  <data name="C_Orchestration_Active" xml:space="preserve">
+    <value>Active</value>
+  </data>
+  <data name="C_Orchestration_SourceMissing" xml:space="preserve">
+    <value>Not in source list</value>
+  </data>
+  <data name="C_Orchestration_ClearOrder" xml:space="preserve">
+    <value>Clear this round's order</value>
+  </data>
+  <data name="S_Orchestration_EditPrize" xml:space="preserve">
+    <value>Edit arranged prize</value>
+  </data>
+  <data name="S_Orchestration_EditMember" xml:space="preserve">
+    <value>Edit arranged member</value>
+  </data>
+  <data name="C_Orchestration_Skipped_D" xml:space="preserve">
+    <value>Skip this round only</value>
+  </data>
+  <data name="C_Orchestration_RandomFill" xml:space="preserve">
+    <value>Random fill</value>
+  </data>
+  <data name="C_Orchestration_Members" xml:space="preserve">
+    <value>Members</value>
+  </data>
+  <data name="C_Orchestration_Arrange_D" xml:space="preserve">
+    <value>Drag a row up or down to change this round's order</value>
+  </data>
+  <data name="C_Orchestration_Weight_D" xml:space="preserve">
+    <value>Relative chance before the order is fixed</value>
+  </data>
+  <data name="C_Orchestration_Arrange" xml:space="preserve">
+    <value>Arrange order</value>
+  </data>
+  <data name="C_Orchestration_Edit" xml:space="preserve">
+    <value>Edit</value>
+  </data>
+  <data name="C_Orchestration_CopyOrder" xml:space="preserve">
+    <value>Copy to other rounds</value>
+  </data>
+  <data name="C_Orchestration_Position_D" xml:space="preserve">
+    <value>e.g. 3 means drawn third this round</value>
+  </data>
+  <data name="C_Orchestration_Excluded_D" xml:space="preserve">
+    <value>Never in this list</value>
+  </data>
+  <data name="S_Orchestration_Lists" xml:space="preserve">
+    <value>Orchestration lists</value>
+  </data>
+  <data name="C_Orchestration_ProfileSettings" xml:space="preserve">
+    <value>List settings</value>
+  </data>
+  <data name="C_Orchestration_Save" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="S_Orchestration_ProfileNew" xml:space="preserve">
+    <value>New orchestration list</value>
+  </data>
+  <data name="S_Orchestration_ProfileEdit" xml:space="preserve">
+    <value>Edit orchestration list</value>
+  </data>
+  <data name="S_Orchestration_Profile_D" xml:space="preserve">
+    <value>An orchestration list binds one draw channel and one source list, and starts with every member</value>
+  </data>
+  <data name="S_Orchestration_Name_D" xml:space="preserve">
+    <value>Blank names are generated as source list | draw channel</value>
+  </data>
+  <data name="S_Orchestration_Source_D" xml:space="preserve">
+    <value>Switching the source list never deletes members, it flags the missing ones</value>
+  </data>
+  <data name="S_Orchestration_Sync_D" xml:space="preserve">
+    <value>Adds members the list does not carry yet, leaving the arrangement alone</value>
+  </data>
+  <data name="S_Orchestration_Progress" xml:space="preserve">
+    <value>The draw has reached round {0}</value>
+  </data>
+  <data name="M_Orchestration_NoSource" xml:space="preserve">
+    <value>This draw channel has no list yet, create one in list management first</value>
+  </data>
+  <data name="M_Orchestration_DeleteTitle" xml:space="preserve">
+    <value>Delete orchestration list</value>
+  </data>
+  <data name="M_Orchestration_DeleteContent" xml:space="preserve">
+    <value>Deleting "{0}" removes its whole arrangement and cannot be undone</value>
+  </data>
+  <data name="M_Orchestration_DeletePrimary" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="M_Orchestration_Created" xml:space="preserve">
+    <value>Created orchestration list "{0}"</value>
+  </data>
+  <data name="M_Orchestration_Saved" xml:space="preserve">
+    <value>Saved orchestration list "{0}"</value>
+  </data>
+  <data name="M_Orchestration_Deleted" xml:space="preserve">
+    <value>Deleted orchestration list "{0}"</value>
+  </data>
+  <data name="M_Orchestration_SourceRequired" xml:space="preserve">
+    <value>Choose a source list first</value>
+  </data>
+  <data name="S_Orchestration_Position_D" xml:space="preserve">
+    <value>e.g. 3 draws this member third, applied when you leave the box</value>
+  </data>
+  <data name="S_Orchestration_Weight_D" xml:space="preserve">
+    <value>Weight multiplier before the order is fixed, applied when you leave the box</value>
+  </data>
+  <data name="S_Orchestration_ChannelRollCall" xml:space="preserve">
+    <value>Roll-call draw channel</value>
+  </data>
+  <data name="S_Orchestration_ChannelLottery" xml:space="preserve">
+    <value>Lottery draw channel</value>
+  </data>
+  <data name="S_Orchestration_ChannelOn" xml:space="preserve">
+    <value>already orchestrated, so this list applies in its arranged order</value>
+  </data>
+  <data name="S_Orchestration_ChannelOff" xml:space="preserve">
+    <value>not orchestrated right now, so this list has no effect</value>
+  </data>
+  <data name="S_Orchestration_ProfileInactive" xml:space="preserve">
+    <value>This list is not active yet, so draws will not use it</value>
+  </data>
+  <data name="C_Orchestration_UseOrchestrated" xml:space="preserve">
+    <value>Use orchestrated draw</value>
+  </data>
+  <data name="M_Orchestration_ChannelSwitched" xml:space="preserve">
+    <value>Switched the draw mode to orchestrated</value>
+  </data>
+  <data name="M_Orchestration_ActiveChanged" xml:space="preserve">
+    <value>{0} orchestration list "{1}"</value>
+  </data>
+  <data name="M_Orchestration_Synced" xml:space="preserve">
+    <value>Synced source list "{0}"</value>
+  </data>
+  <data name="S_Orchestration_SectionLists" xml:space="preserve">
+    <value>Five lists</value>
+  </data>
+  <data name="S_Orchestration_SectionLists_D" xml:space="preserve">
+    <value>Each list does one thing and is edited on its own page</value>
+  </data>
+  <data name="S_Orchestration_Exclude" xml:space="preserve">
+    <value>Excluded</value>
+  </data>
+  <data name="S_Orchestration_Exclude_D" xml:space="preserve">
+    <value>Members here sit out the whole arrangement</value>
+  </data>
+  <data name="S_Orchestration_Weight" xml:space="preserve">
+    <value>Weight</value>
+  </data>
+  <data name="S_Orchestration_Defer" xml:space="preserve">
+    <value>Deferred</value>
+  </data>
+  <data name="S_Orchestration_Defer_D" xml:space="preserve">
+    <value>Skipped this round, back to normal next round</value>
+  </data>
+  <data name="S_Orchestration_Order" xml:space="preserve">
+    <value>Ordered</value>
+  </data>
+  <data name="S_Orchestration_Order_D" xml:space="preserve">
+    <value>This round's queue: drawn members leave and the rest move up</value>
+  </data>
+  <data name="S_Orchestration_Guarantee" xml:space="preserve">
+    <value>Guaranteed</value>
+  </data>
+  <data name="S_Orchestration_Guarantee_D" xml:space="preserve">
+    <value>Must appear this round, placed first</value>
+  </data>
+  <data name="C_Orchestration_RuleOpen" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="C_Orchestration_RuleOff" xml:space="preserve">
+    <value>Off</value>
+  </data>
+  <data name="C_Orchestration_ProfileSummary" xml:space="preserve">
+    <value>{0} | {1} | {2} members</value>
+  </data>
+  <data name="C_Orchestration_ExcludeSummary" xml:space="preserve">
+    <value>{0} excluded | {1} still take part</value>
+  </data>
+  <data name="C_Orchestration_WeightSummary" xml:space="preserve">
+    <value>{0} with a manual weight</value>
+  </data>
+  <data name="C_Orchestration_DeferSummary" xml:space="preserve">
+    <value>{0} deferred this round</value>
+  </data>
+  <data name="C_Orchestration_OrderSummary" xml:space="preserve">
+    <value>{0} in this round's queue</value>
+  </data>
+  <data name="C_Orchestration_OrderSummaryEmpty" xml:space="preserve">
+    <value>No order yet this round, drawn by weight</value>
+  </data>
+  <data name="C_Orchestration_GuaranteeSummary" xml:space="preserve">
+    <value>{0} guaranteed this round</value>
+  </data>
+  <data name="S_Orchestration_SectionEnabled" xml:space="preserve">
+    <value>Turn lists on</value>
+  </data>
+  <data name="S_Orchestration_Rules" xml:space="preserve">
+    <value>List switches</value>
+  </data>
+  <data name="S_Orchestration_Rules_D" xml:space="preserve">
+    <value>A list that is off keeps its contents; the draw stops reading it</value>
+  </data>
+  <data name="S_Orchestration_Rules_Exclude_D" xml:space="preserve">
+    <value>Off: they take part as usual</value>
+  </data>
+  <data name="S_Orchestration_Rules_Weight_D" xml:space="preserve">
+    <value>Off: fair weight only</value>
+  </data>
+  <data name="S_Orchestration_Rules_Defer_D" xml:space="preserve">
+    <value>Off: nobody is pushed to the tail</value>
+  </data>
+  <data name="S_Orchestration_Rules_Order_D" xml:space="preserve">
+    <value>Off: weighted draw instead</value>
+  </data>
+  <data name="S_Orchestration_Rules_Guarantee_D" xml:space="preserve">
+    <value>Off: not scheduled first</value>
+  </data>
+  <data name="S_Rule_Round" xml:space="preserve">
+    <value>Round</value>
+  </data>
+  <data name="S_Rule_Disabled" xml:space="preserve">
+    <value>This list is switched off on the overview page, so nothing here affects the draw yet</value>
+  </data>
+  <data name="S_Rule_Count" xml:space="preserve">
+    <value>({0} members, {1} on this list)</value>
+  </data>
+  <data name="C_Rule_Search" xml:space="preserve">
+    <value>Search number or name</value>
+  </data>
+  <data name="C_Rule_Shuffle" xml:space="preserve">
+    <value>Shuffle</value>
+  </data>
+  <data name="C_Rule_CopyOrder" xml:space="preserve">
+    <value>Copy to other rounds</value>
+  </data>
+  <data name="C_Rule_ClearList" xml:space="preserve">
+    <value>Clear this list</value>
+  </data>
+  <data name="C_Rule_MoveUp" xml:space="preserve">
+    <value>Move up</value>
+  </data>
+  <data name="C_Rule_MoveDown" xml:space="preserve">
+    <value>Move down</value>
+  </data>
+  <data name="C_Rule_WeightWatermark" xml:space="preserve">
+    <value>Default</value>
+  </data>
+  <data name="C_Rule_NoMembers" xml:space="preserve">
+    <value>No members to show</value>
+  </data>
+  <data name="C_Rule_NoProfile" xml:space="preserve">
+    <value>No arrangement selected</value>
+  </data>
+  <data name="C_Rule_Profile" xml:space="preserve">
+    <value>Arrangement: {0} ({1} | {2})</value>
+  </data>
+  <data name="C_Rule_NoProfile_D" xml:space="preserve">
+    <value>Pick an arrangement on the orchestrated draw overview first</value>
+  </data>
+  <data name="C_Rule_NoMembers_D" xml:space="preserve">
+    <value>Sync the source roster on the overview page to bring members in</value>
+  </data>
+  <data name="C_Rule_NoMatch_D" xml:space="preserve">
+    <value>No member matches, try another keyword</value>
+  </data>
+  <data name="C_Rule_ExcludeHint_D" xml:space="preserve">
+    <value>Checked members sit out the whole arrangement</value>
+  </data>
+  <data name="C_Rule_WeightHint_D" xml:space="preserve">
+    <value>Weight multiplier for this round, blank means fair weight</value>
+  </data>
+  <data name="C_Rule_DeferHint_D" xml:space="preserve">
+    <value>Checked members go to the tail this round and return next round</value>
+  </data>
+  <data name="C_Rule_OrderHint_D" xml:space="preserve">
+    <value>Check to join the tail, use the arrows to reorder, drawn members leave</value>
+  </data>
+  <data name="C_Rule_GuaranteeHint_D" xml:space="preserve">
+    <value>Checked members go first this round</value>
+  </data>
+  <data name="C_Rule_ToggleExclude" xml:space="preserve">
+    <value>Sit out</value>
+  </data>
+  <data name="C_Rule_ToggleDefer" xml:space="preserve">
+    <value>Defer this round</value>
+  </data>
+  <data name="C_Rule_ToggleOrder" xml:space="preserve">
+    <value>Join the queue</value>
+  </data>
+  <data name="C_Rule_ToggleGuarantee" xml:space="preserve">
+    <value>Guaranteed this round</value>
+  </data>
+  <data name="C_Rule_ExcludeNote" xml:space="preserve">
+    <value>On the exclusion list</value>
+  </data>
+  <data name="C_Rule_NotInQueue" xml:space="preserve">
+    <value>Not in the queue</value>
+  </data>
+  <data name="C_Rule_NotGuaranteed" xml:space="preserve">
+    <value>Not guaranteed</value>
+  </data>
+  <data name="M_Rule_Shuffled" xml:space="preserve">
+    <value>Shuffled this round's queue</value>
+  </data>
+  <data name="M_Rule_OrderCopied" xml:space="preserve">
+    <value>Copied this queue to the other {0} rounds</value>
+  </data>
+  <data name="M_Rule_Cleared" xml:space="preserve">
+    <value>Cleared "{0}"</value>
+  </data>
+  <data name="M_Rule_ConflictTitle" xml:space="preserve">
+    <value>Other lists will be cancelled</value>
+  </data>
+  <data name="M_Rule_ConflictContent" xml:space="preserve">
+    <value>Adding to {0} cancels this member's entries in {1}</value>
+  </data>
+  <data name="M_Rule_ConflictRound" xml:space="preserve">
+    <value>round {0} | {1}</value>
+  </data>
+  <data name="C_Rule_Continue" xml:space="preserve">
+    <value>Continue</value>
+  </data>
+  <data name="M_Rule_ConflictSwitchTitle" xml:space="preserve">
+    <value>Another list will be turned off</value>
+  </data>
+  <data name="M_Rule_ConflictSwitchContent" xml:space="preserve">
+    <value>Turning on {0} turns off {1}</value>
+  </data>
+  <data name="C_Rule_ReplaceOrder" xml:space="preserve">
+    <value>Replace queue</value>
+  </data>
+  <data name="M_Rule_ShuffleConflict" xml:space="preserve">
+    <value>Shuffling rebuilds the queue, so guaranteed members are removed from it</value>
+  </data>
+  <data name="M_Rule_CopyConflict" xml:space="preserve">
+    <value>Copying overwrites the other rounds and removes their guaranteed members from the queue</value>
+  </data>
+  <data name="C_Rule_ConflictJoin" xml:space="preserve">
+    <value>, </value>
+  </data>
+  <data name="S_GroupMemberDisplay" xml:space="preserve">
+    <value>Random group member display</value>
+  </data>
+  <data name="S_GroupMemberDisplay_D" xml:space="preserve">
+    <value>Optionally display a random member of each selected group</value>
+  </data>
+  <data name="O_GroupOnly" xml:space="preserve">
+    <value>Group only</value>
+  </data>
+  <data name="O_GroupMemberNewLine" xml:space="preserve">
+    <value>Group and member on separate lines</value>
+  </data>
+  <data name="O_GroupMemberDash" xml:space="preserve">
+    <value>Group - member</value>
+  </data>
+  <data name="S_LotteryGroupMember" xml:space="preserve">
+    <value>Show a random group member</value>
+  </data>
+  <data name="S_LotteryGroupMember_D" xml:space="preserve">
+    <value>Show a random member with each selected group</value>
+  </data>
 </root>

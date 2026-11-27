@@ -187,4 +187,58 @@
   <data name="M_ForkChangelogMissing" xml:space="preserve">
     <value>インストール先にフォーク変更履歴が見つかりません。このパッケージには含まれていない可能性があります</value>
   </data>
+  <data name="S_Machine">
+    <value>端末情報</value>
+  </data>
+  <data name="S_Machine_D">
+    <value>この端末のシステム、ランタイム、ディレクトリ情報</value>
+  </data>
+  <data name="C_CopyMachine">
+    <value>端末情報をコピー</value>
+  </data>
+  <data name="M_MachineCopied">
+    <value>端末情報をクリップボードにコピーしました</value>
+  </data>
+  <data name="M_MachineCopyFailed">
+    <value>端末情報をコピーできませんでした</value>
+  </data>
+  <data name="S_Machine_Host">
+    <value>コンピューター名</value>
+  </data>
+  <data name="S_Machine_System">
+    <value>オペレーティングシステム</value>
+  </data>
+  <data name="S_Machine_Architecture">
+    <value>システムアーキテクチャ</value>
+  </data>
+  <data name="S_Machine_Architecture_Value">
+    <value>{0}（プロセス {1}）</value>
+  </data>
+  <data name="S_Machine_Runtime">
+    <value>ランタイム</value>
+  </data>
+  <data name="S_Machine_Processor">
+    <value>論理プロセッサ</value>
+  </data>
+  <data name="S_Machine_Processor_Value">
+    <value>{0} 個</value>
+  </data>
+  <data name="S_Machine_Version">
+    <value>プログラムのバージョン</value>
+  </data>
+  <data name="S_Machine_AppDirectory">
+    <value>プログラムディレクトリ</value>
+  </data>
+  <data name="S_Machine_DataDirectory">
+    <value>データディレクトリ</value>
+  </data>
+  <data name="S_DrawModes">
+    <value>抽選モード</value>
+  </data>
+  <data name="S_DrawModes_D">
+    <value>内蔵の抽選アルゴリズムは本体とともに公開されるため、右側には証明の再現に使うアルゴリズムエンジンのバージョンを表示します</value>
+  </data>
+  <data name="S_DrawModes_Engine">
+    <value>アルゴリズムエンジン {0}</value>
+  </data>
 </root>

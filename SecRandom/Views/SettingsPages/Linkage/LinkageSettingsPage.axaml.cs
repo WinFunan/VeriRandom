@@ -3,7 +3,6 @@ using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
@@ -17,7 +16,9 @@ using SecRandom.Core.Icons;
 using SecRandom.Core.Models.SubConfigs;
 using SecRandom.Core.Services.Config;
 using SecRandom.Services.Linkage;
+using SecRandom.Services.Integration;
 using SecRandom.ViewModels;
+using SecRandom.Views;
 using LR = SecRandom.Langs.SettingsPages.Linkage.Resources;
 
 namespace SecRandom.Views.SettingsPages.Linkage;
@@ -30,6 +31,8 @@ public partial class LinkageSettingsPage : UserControl
         AvaloniaProperty.Register<LinkageSettingsPage, string>(nameof(CsesSummary));
     public static readonly StyledProperty<bool> IsOutdoorCourseRowVisibleProperty =
         AvaloniaProperty.Register<LinkageSettingsPage, bool>(nameof(IsOutdoorCourseRowVisible));
+    public static readonly StyledProperty<bool> IsCourseRosterRowVisibleProperty =
+        AvaloniaProperty.Register<LinkageSettingsPage, bool>(nameof(IsCourseRosterRowVisible));
 
     public LinkageSettingsPage()
     {
@@ -44,6 +47,7 @@ public partial class LinkageSettingsPage : UserControl
             S_ClassTime_PostClassDisableDelay, S_SubjectHistory_Filter, S_SubjectHistory_BreakAssignment);
         RefreshCsesSummary();
         IsOutdoorCourseRowVisible = Settings.DataSource == LinkageDataSource.ClassIsland;
+        IsCourseRosterRowVisible = Settings.DataSource != LinkageDataSource.Off;
     }
 
     public ViewModelBase ViewModel { get; } = IAppHost.GetService<ViewModelBase>();
@@ -61,8 +65,17 @@ public partial class LinkageSettingsPage : UserControl
         private set => SetValue(IsOutdoorCourseRowVisibleProperty, value);
     }
 
+    public bool IsCourseRosterRowVisible
+    {
+        get => GetValue(IsCourseRosterRowVisibleProperty);
+        private set => SetValue(IsCourseRosterRowVisibleProperty, value);
+    }
     private MainConfigHandler ConfigHandler { get; } = IAppHost.GetService<MainConfigHandler>();
     private ICsesScheduleStore CsesStore { get; } = IAppHost.GetService<ICsesScheduleStore>();
+    public bool CanOpenIntegrationChannels => IAppHost.TryGetService<IntegrationChannelService>() is not null;
+    public string IntegrationChannelsTitle => GetLinkageText("S_IntegrationChannels", "SDK notification channels");
+    public string IntegrationChannelsDescription => GetLinkageText("S_IntegrationChannels_D", "Manage approved SDK channels");
+    public string IntegrationChannelsOpenLabel => GetLinkageText("C_IntegrationOpen", "Manage");
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
@@ -71,6 +84,8 @@ public partial class LinkageSettingsPage : UserControl
         _isSubscribed = true;
         Settings.PropertyChanged += SettingsOnPropertyChanged;
         CsesStore.ScheduleChanged += CsesStoreOnScheduleChanged;
+        IsOutdoorCourseRowVisible = Settings.DataSource == LinkageDataSource.ClassIsland;
+        IsCourseRosterRowVisible = Settings.DataSource != LinkageDataSource.Off;
         RefreshCsesSummary();
     }
 
@@ -86,14 +101,24 @@ public partial class LinkageSettingsPage : UserControl
     private void SettingsOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         IsOutdoorCourseRowVisible = Settings.DataSource == LinkageDataSource.ClassIsland;
+        IsCourseRosterRowVisible = Settings.DataSource != LinkageDataSource.Off;
         ConfigHandler.Save();
         _ = IAppHost.GetService<CourseLinkageService>().RefreshAsync();
     }
+
+    private void OpenCourseRoster_OnClick(object? sender, RoutedEventArgs e) =>
+        SettingsView.Current?.NavigateToPage("settings.linkage.courseRoster");
+
+    private void OpenIntegrationChannels_OnClick(object? sender, RoutedEventArgs e) =>
+        SettingsView.Current?.NavigateToPage("settings.linkage.integrationChannels");
 
     private void CsesStoreOnScheduleChanged(object? sender, EventArgs e)
     {
         RefreshCsesSummary();
     }
+
+    private static string GetLinkageText(string key, string fallback) =>
+        LR.ResourceManager.GetString(key, LR.Culture) ?? fallback;
 
     private async void ImportCses_OnClick(object? sender, RoutedEventArgs e)
     {

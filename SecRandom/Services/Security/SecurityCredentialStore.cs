@@ -565,7 +565,7 @@ internal sealed class SecurityCredentialMetadata(
     public string? Ciphertext { get; set; } = ciphertext;
     public bool IsReadable { get; } = isReadable;
 
-    /// <summary>settings.json 的整份文件指纹记录；为 null 表示未开启防篡改校验。</summary>
+    /// <summary>settings.json 的整份文件指纹记录；null 表示未开启防篡改校验。</summary>
     public SettingsIntegrityRecord? SettingsIntegrity { get; set; } = settingsIntegrity;
 
     private static UsbBindingCredential CloneBinding(UsbBindingCredential binding)
@@ -619,7 +619,7 @@ internal sealed class SecurityCredentialEnvelope
 /// <summary>
 ///     settings.json 的整份文件指纹记录。它与锁定状态同级存放在凭据信封的明文部分，
 ///     因此无需主密码即可刷新和校验；代价是能改凭据文件的人也能改这份指纹，
-///     所以它属于"防误改、防普通用户"级别的保护，而不是密码学意义上的防伪。
+///     所以它属于防误改、防普通用户级别的保护，而不是密码学意义上的防伪。
 /// </summary>
 internal sealed class SettingsIntegrityRecord
 {

@@ -249,4 +249,37 @@
   <data name="S_Interaction_DragHandle_D" xml:space="preserve">
     <value>浮動ウィンドウ上部の小さなハンドルだけが移動を開始します。ボタンを押すときに指が少しずれてもクリックとして扱い、ドラッグと誤判定しません（既定でオン）</value>
   </data>
+  <data name="S_Interaction_QuickDrawLongPress">
+    <value>長押しでクイック抽選の人数を選ぶ</value>
+  </data>
+  <data name="S_Interaction_QuickDrawLongPress_D">
+    <value>クイック抽選ボタンを押し続けると人数を選べます。短くクリックすると 1 人のままです</value>
+  </data>
+  <data name="S_Dock_Text">
+    <value>ハンドルの文字</value>
+  </data>
+  <data name="S_Dock_Text_D">
+    <value>収納ハンドルに表示する文字で、中国語は 1 文字、その他の言語は最大 4 文字</value>
+  </data>
+  <data name="S_Dock_Icon">
+    <value>ハンドルのアイコン</value>
+  </data>
+  <data name="S_Dock_Icon_D">
+    <value>収納ハンドルに表示するアイコンで、内蔵アイコンか画像を選べます</value>
+  </data>
+  <data name="C_DockPickIcon">
+    <value>アイコンを選択</value>
+  </data>
+  <data name="C_DockImportImage">
+    <value>画像を取り込む</value>
+  </data>
+  <data name="C_DockResetIcon">
+    <value>既定に戻す</value>
+  </data>
+  <data name="M_DockImageType">
+    <value>画像</value>
+  </data>
+  <data name="M_DockIconImportFailed">
+    <value>この画像は使用できません</value>
+  </data>
 </root>

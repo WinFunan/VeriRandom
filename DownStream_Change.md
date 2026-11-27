@@ -2367,3 +2367,65 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 **持久化现状（检查结果）**：两侧同时显示时，纵向位置只保存一份 `FloatingWindowSettings.SecondaryAnchorCenterY`；主窗还会保存自己的 `FloatPosition`（横向由"哪一侧"决定，纵向在统一模式下不参与恢复），副窗从不写 `FloatPosition`，所以两扇窗不会争同一个坐标。启动时两扇窗都从 `SecondaryAnchorCenterY` 恢复，任一侧拖动结束后都会写回同一个值——这部分没有发现问题，之前的隐患只在"布局完成前被默认值覆盖"，现已加守卫。
 
 **验证**：`SecRandom`、`SecRandom.Desktop` 编译通过；测试集与改动前同一批失败（26 条既有）。真机回归：冷启动、拖动任一侧、收起/展开任一侧之后，两扇窗顶部应逐像素对齐；重启后高度不应回到屏幕顶部。
+
+---
+
+## 84. 同步上游 v3.2.0（合并登记：保留项、移除项与新增项）
+
+**范围**：把上游 `SECTL/SecRandom` 的 v3.2.0（39 个提交，合并基点 `2024f3a9`，上游 HEAD `7e8bc4c6`）并入本分支。合并前本分支 HEAD 为 `e7015237`，合并分支为 `sync/upstream-3.2.0-wip`。本节记录这次同步里**所有与上游不同的取舍**，下一次同步时逐条确认它们仍然存在。
+
+### 一、保留的分支能力（上游删除或改写了，本分支不跟随删除）
+
+| 能力 | 保留方式 |
+|---|---|
+| Up + Own 双链证明、`*.gateevidence.json`、`ProofIntegrityVerifier`、链头/保留下限/删除登记 | 上游 3.2.0 删除了整条本地链与时间戳开关；本分支从 `master` 恢复全部相关文件，`WitnessContracts` 补回 `WitnessChainAnchor` / `WitnessAttestationResponse.Chain` |
+| RFC 3161 时间戳开关（`VerificationSettingsConfig.TimestampAuthorityEnabled`） | 保留设置页与 `TimestampAuthorityClient.IsEnabled`，不跟随上游“始终启用” |
+| 设置文件完整性（`SettingsIntegrityService` / `SettingsIntegrityRecoveryService`） | 保留；随云备份移除，自动恢复来源收窄为**本地备份 only**（`SettingsIntegrityRecoveryResult`/状态枚举去掉云端分支，测试改写为 4 条本地用例）。`SecurityCredentialStore` 已补回 `SettingsIntegrityRecord` 与 `SecurityCredentialMetadata.SettingsIntegrity`，`App` 的启动闸门、`BuildHost` 注册保持原样 |
+| 可配置控制面地址（`IControlPlaneEndpointStore`、`ControlPlaneEndpointPolicy`） | 上游改为固定 `sectl.cn`；本分支保留地址存储、设置卡片与 `services.general.control` 的地址组 |
+| 随机数页（`main.rawRandom`）、课件标记（SlideTrigger）、幕后附加设置（`BehindSceneAttachedSettings`） | 保持注册与页面；后台内部规则加权目前仍是**回归状态**（见“已知回归”） |
+| 历史记录组 | 保留全部 Core 文件与页面；`General.HistoryGroups` 与 `MainConfigModel.EffectiveHistoryGroups` 从 `master` 恢复（合并时整段丢失），默认开启 |
+| 悬浮窗自定义文字（`EnableFloatingWindowText` / `FloatingWindowText` / `FloatingWindowTextFontSize`） | `FloatingWindowSettingsConfig` 从 `master` 恢复这三个字段 |
+| 全屏通知背景模糊（`BackgroundBlurRadius`） | 上游删除了该字段；本分支在 `FullscreenNotificationSettings` 中补回字段、`EffectiveBackgroundBlurRadius` 与 `NormalizeBackground()` 的夹取，设置页仍显示该行 |
+| 证明文件名去标识化 | `DrawProofExportService.CreateFileName(DrawProof)` 保持“时间 + 证明号”，不采用上游把名单名/筛选值/算法名写进文件名的做法；同时保留 `CreateFileName(proof, context)` 重载供上游调用点使用 |
+| 远程抽取宿主矩阵（桌面/平板侧栏、手机底部第 5 档、平板 = 集控节点、真闸门/解锁闸门互斥） | `AppHostShape`、`MobileRemoteDrawViewModel`（11 参构造）、`DeviceRow.cs`、`RemoteDrawPage`、`MobileRemoteDrawPage` 全部恢复为分支版本；上游把它们改成了 4 参 VM + `IMobileSettingsNavigator` 注入的视图，直接采用会丢功能 |
+| 设置页/对话框的分支版式 | 恢复 `Notification/*` 页面（透明滑块、监视器 `SelectedItem` TwoWay、展开器只在启用时展开、默认页 9 行无折叠控件）、`SecuritySetupWindows.cs`（USB 绑定对话框按标签页 + 单选行 + `!device.IsBound`）、`ControlSettingsPage`（接入卡无展开器、双因子各自上限）、`AboutSettingsPage`（机器信息与引擎版本）、`QuickDrawPage` 的既有结果行模板 |
+
+### 二、跟随上游移除的
+
+| 位置 | 处理 |
+|---|---|
+| 账号云备份（`CloudBackupService`、`CloudAutomaticBackupService`、`SectlCloudStorageClient`、云备份设置页签、云备份测试） | 全部删除，`App.BuildHost()` 不再注册；`DataArchiveService` 只保留本地 v3 导入导出 |
+| 设置完整性“云端恢复来源” | 随云备份一并移除，恢复来源只剩 `data/backup` 本地快照 |
+| `ProfileService` 首启自动创建 `default` 名单 | 跟随上游：首启没有活动名单，由 OOBE 或列表管理显式创建。所有依赖“默认名单”的分支测试改为通过 `SecRandom.Core.Tests/TestProfiles.cs` 显式建表 |
+
+### 三、采用的上游新能力
+
+| 能力 | 接入点 |
+|---|---|
+| 数据根解析与迁移（`DesktopDataRootResolver`、`DataRootAnchorStore`、`DataRootMigrationEngine`、`DataRootMigrationWindow`、`--data-root` / `--data-root-migration`） | `SecRandom.Desktop/Program.cs` 解析启动参数并写 `DataRootLaunchState`；`App.Initialize()` 在迁移模式下**不**准备数据根、不读设置，`OnFrameworkInitializationCompleted()` 先创建 `DataRootMigrationWindow` 并在 Host 之前返回。`StorageSettingsPage` 的迁移按钮因此真正可用 |
+| 名单数据库 `ProfileRosterDatabase`（名单/奖池集中存储、旧 JSON 一次性迁移） | `ProfileService` 采用上游实现；`ResolveProfileName` 只在名单库中挑选，不再凭空造 `default` |
+| 编排抽取（`OrchestrationVerification`、`DrawEngine.Orchestration`、编排设置页） | `VerificationDrawCoordinator.DrawOrchestratedStudentsAsync` 按上游语义实现（顺序冻结、名单摘要、历史图；正式公证模式直接拒绝） |
+| 快速抽取抑制、集成通道独占、计时器独占、证明播放的窗口钩子 | `App` 补 `NotifyQuickPickStarted/Finished`、`NotifyQuickPickVisibilityIntentChanged`、`Acquire/ReleaseIntegrationLinkage`、`Enter/ActivateProofPlayback`、`NotifyTimerSurfaceEntered/Exited`、`FloatingWindowForNotice`、`Is*Visible`、`IsOobeActive` |
+| 悬浮窗快速抽取（`FloatingWindow.QuickPick.cs`）与停靠协作 | 补齐 `IsQuickPickActive`、`IsOnLeftSide`、`RequestAutoDock`、`CompleteWindowDrag` 与两个拖动状态字段 |
+| 通知渠道版式与浮窗通知页（`NotificationFloatingWindowSettingsPage`） | 保留上游新页面与其服务方法（`ShowBuiltInTestNotification`、`ShowTestNotificationAsync`、`QueueLottery(..., formattedResults)`）；`NotificationService` 采用上游实现，分支的两条投递顺序规则（渠道开关先于内置窗口、主窗回退后不再投递）已包含在其中 |
+| 信标来源选择（`ExternalEntropySourceClient`、drand/random.org） | 采用上游依赖；`PluginDrawServiceTests` 的测试容器补注册该客户端（信标在测试里从不开启） |
+| 抽奖参数扩展 | `LotteryDrawRequest.DrawGroups`、`LotteryDrawService.GetEligibleGroups`、`Reset(..., drawGroups)`、`ResetNumbers(..., behavior)` |
+| `App.Restart(IEnumerable<string>?)` | 供数据根迁移带参重启；桌面托盘与设置页的无参调用保持不变 |
+
+### 四、本地化与资源
+
+- 合并后的 `.resx` 以本分支为底（上游条目按语言并入，不覆盖本分支文案）。
+- 合并把部分 `.resx` 写成了非法 XML（冲突块切断 `<data>`），已整份重建；`SecRandom/Langs/**/Resources.Extra.cs` 是**临时补丁**：为 `.resx` 里存在、但类型化资源类没有的属性生成访问器，按目录识别 `ResourceManager.GetString` / `Text()` / `Get()` 三种形态，`SettingsPages/Debug`（`DebugStrings` 非 partial）跳过。正式收口时应重新生成 designer 并删除这些文件。
+- 本分支新增的三语文案（如 `RD_*`、`M_JsonAi*`）目前只存在于补丁类中，`LocalizationHygieneTests` 因此仍报“designer 缺属性”，属于下一次收口的待办。
+
+### 五、已知回归（未解决，必须在合并后跟踪）
+
+- **幕后附加设置的内部规则不再影响权重**：上游 3.2.0 删除了内部规则加权，界面仍在但抽取不使用它。恢复需要重写 `DrawEngine` 的规则注入，尚未做。
+- **设置完整性的恢复来源 UI 仍显示三项**，实际只支持本地。
+- **点名页“无法抽取”提示条**只有属性（`IsDrawUnavailableNoticeVisible` / `DrawUnavailableMessage`），尚未接到 `ShowDrawUnavailableToast`。
+- **测试基线**：合并后 `SecRandom.Core.Tests` 仍为 26 条既有失败（CNG/EC 环境、`ConfigPolicyDigest` 的作用域条目、`LocalizationHygiene` 的补丁类、`OobeLayoutTests` 的 10 vs 9、`PortableLauncher`、`LogExportSharing`、`SecurityService`、`ProofTrustScorer` 等），与合并前同一批。
+
+### 六、验证
+
+- `SecRandom.Desktop`、`SecRandom.Core`、`SecRandom.Launcher`、`SecRandom.ExamplePlugin`、`SecRandom.Mobile.Tests`、`SecRandom.Core.Tests` 均编译通过（Android/iOS head 需要对应 workload，本机未安装）。
+- `SecRandom.Core.Tests`：2159 通过 / 11 跳过 / 26 失败（与合并前基线一致）。

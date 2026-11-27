@@ -1,10 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <root>
-  <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata"
-              id="root"
-              xmlns="">
-    <xsd:element name="root" msdata:IsDataSet="true">
-    </xsd:element>
+  <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" id="root" xmlns="">
+    <xsd:element name="root" msdata:IsDataSet="true"></xsd:element>
   </xsd:schema>
   <resheader name="resmimetype">
     <value>text/microsoft-resx</value>
@@ -307,5 +304,8 @@
   </data>
   <data name="M_InstallConfirmTitle" xml:space="preserve">
     <value>安装插件</value>
+  </data>
+  <data name="M_SecRandomPluginPackageFileType" xml:space="preserve">
+    <value>SecRandom 插件包</value>
   </data>
 </root>

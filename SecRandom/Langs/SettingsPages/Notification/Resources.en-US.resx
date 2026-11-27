@@ -570,4 +570,184 @@
   <data name="S_Fullscreen_AccentFollowTheme_D">
     <value>Follow the theme color, or pick a custom color after choosing the custom option</value>
   </data>
+  <data name="S_FloatingWindow">
+    <value>Built-in Notification Window</value>
+  </data>
+  <data name="S_FloatingWindow_Appearance">
+    <value>Appearance</value>
+  </data>
+  <data name="S_FloatingWindow_Playback">
+    <value>Playback</value>
+  </data>
+  <data name="S_FloatingWindow_EnabledMonitor">
+    <value>Floating Window Monitor</value>
+  </data>
+  <data name="S_FloatingWindow_EnabledMonitor_D">
+    <value>Choose the monitor for the built-in notification window; the primary monitor is used when unspecified</value>
+  </data>
+  <data name="S_FloatingWindow_WindowPosition">
+    <value>Floating Window Position</value>
+  </data>
+  <data name="S_FloatingWindow_WindowPosition_D">
+    <value>Choose where the built-in notification window is displayed</value>
+  </data>
+  <data name="S_FloatingWindow_Offset">
+    <value>Floating Window Offset</value>
+  </data>
+  <data name="S_FloatingWindow_Offset_D">
+    <value>Set the horizontal and vertical offset from the default built-in notification position</value>
+  </data>
+  <data name="S_FloatingWindow_Transparency">
+    <value>Floating Window Opacity</value>
+  </data>
+  <data name="S_FloatingWindow_Transparency_D">
+    <value>Set the opacity of the built-in notification window</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundStyle">
+    <value>Background style</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundStyle_D">
+    <value>Choose the app theme, a solid color, a gradient, or a custom image</value>
+  </data>
+  <data name="S_Fullscreen_ThemeBackgroundOpacity">
+    <value>Theme background opacity</value>
+  </data>
+  <data name="S_Fullscreen_ThemeBackgroundOpacity_D">
+    <value>Set the opacity of the theme background; 0% shows the desktop</value>
+  </data>
+  <data name="Page_FloatingWindow" xml:space="preserve">
+    <value>Floating Notification Channel</value>
+  </data>
+  <data name="S_FloatingWindow_AdaptiveForeground" xml:space="preserve">
+    <value>Adaptive Foreground Color</value>
+  </data>
+  <data name="S_FloatingWindow_AdaptiveForeground_D" xml:space="preserve">
+    <value>Picks white or black text and outlines from the desktop brightness behind the window so the result card stays readable on any wallpaper; low-spec mode turns this off</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundImage" xml:space="preserve">
+    <value>Background image</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundImage_D" xml:space="preserve">
+    <value>Show a custom image behind the built-in notification window; the image is kept in the app data directory</value>
+  </data>
+  <data name="C_FloatingWindow_ImportImage" xml:space="preserve">
+    <value>Import image</value>
+  </data>
+  <data name="C_FloatingWindow_ClearImage" xml:space="preserve">
+    <value>Clear image</value>
+  </data>
+  <data name="M_FloatingWindowImageImported" xml:space="preserve">
+    <value>Notification background image updated</value>
+  </data>
+  <data name="M_FloatingWindowImageImportFailed" xml:space="preserve">
+    <value>Failed to import the notification background image</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownStyle" xml:space="preserve">
+    <value>Countdown style</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownStyle_D" xml:space="preserve">
+    <value>Choose how the built-in notification window hints the remaining time before it closes</value>
+  </data>
+  <data name="O_CountdownStyle_Text" xml:space="preserve">
+    <value>Text hint</value>
+  </data>
+  <data name="O_CountdownStyle_Edge" xml:space="preserve">
+    <value>Edge outline</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownColorMode" xml:space="preserve">
+    <value>Color mode</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownColorMode_D" xml:space="preserve">
+    <value>Choose whether the outline runs a gradient or a single color</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownGradient" xml:space="preserve">
+    <value>Gradient colors</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownGradient_D" xml:space="preserve">
+    <value>Only two colors are used: the outline starts at the start color and eases to the end color as time runs out</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownSolidColor" xml:space="preserve">
+    <value>Single color</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownSolidColor_D" xml:space="preserve">
+    <value>The whole outline uses this one color</value>
+  </data>
+  <data name="O_CountdownColorMode_Gradient" xml:space="preserve">
+    <value>Gradient</value>
+  </data>
+  <data name="O_CountdownColorMode_Solid" xml:space="preserve">
+    <value>Single color</value>
+  </data>
+  <data name="C_CountdownColors_Gradient" xml:space="preserve">
+    <value>Start and end colors</value>
+  </data>
+  <data name="C_CountdownColors_Preview" xml:space="preserve">
+    <value>Preview</value>
+  </data>
+  <data name="S_Common_Test" xml:space="preserve">
+    <value>Test notification</value>
+  </data>
+  <data name="S_Common_Test_D" xml:space="preserve">
+    <value>Show a sample result with this notification channel without performing a real draw</value>
+  </data>
+  <data name="S_FloatingWindow_Preview" xml:space="preserve">
+    <value>Floating notification preview</value>
+  </data>
+  <data name="S_FloatingWindow_Preview_D" xml:space="preserve">
+    <value>Show a sample result with the current floating-window settings without performing a real draw</value>
+  </data>
+  <data name="C_FloatingWindowPreview" xml:space="preserve">
+    <value>Show preview</value>
+  </data>
+  <data name="C_TestNotification" xml:space="preserve">
+    <value>Show test</value>
+  </data>
+  <data name="M_NotificationTestUnavailable" xml:space="preserve">
+    <value>The notification test is not available</value>
+  </data>
+  <data name="M_NotificationTestClass" xml:space="preserve">
+    <value>SecRandom test</value>
+  </data>
+  <data name="M_NotificationTestStudent1" xml:space="preserve">
+    <value>Test student 1</value>
+  </data>
+  <data name="M_NotificationTestStudent2" xml:space="preserve">
+    <value>Test student 2</value>
+  </data>
+  <data name="M_NotificationTestPrize1" xml:space="preserve">
+    <value>Test prize 1</value>
+  </data>
+  <data name="M_NotificationTestPrize2" xml:space="preserve">
+    <value>Test prize 2</value>
+  </data>
+  <data name="S_FloatingWindow_ThemeBackgroundOpacity" xml:space="preserve">
+    <value>Theme background opacity</value>
+  </data>
+  <data name="S_FloatingWindow_ThemeBackgroundOpacity_D" xml:space="preserve">
+    <value>Set the opacity of the theme background; 0% shows the desktop</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundColor" xml:space="preserve">
+    <value>Solid color</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundColor_D" xml:space="preserve">
+    <value>Use a single color for the notification background</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundGradient" xml:space="preserve">
+    <value>Gradient</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundGradient_D" xml:space="preserve">
+    <value>Pick the start and end colors of the gradient</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundGradientAngle" xml:space="preserve">
+    <value>Gradient angle</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundGradientAngle_D" xml:space="preserve">
+    <value>0 degrees points left to right; larger values rotate clockwise</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundOpacity" xml:space="preserve">
+    <value>Image opacity</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundOpacity_D" xml:space="preserve">
+    <value>Only applies to a custom background image</value>
+  </data>
 </root>

@@ -252,7 +252,10 @@ public class SettingsMarkupTests
         string source = File.ReadAllText(GetRepositoryPath(
             "SecRandom/Services/Notification/NotificationService.cs"));
         int enabledCheck = source.IndexOf("if (!basicSettings.Enabled)", StringComparison.Ordinal);
-        int builtInDelivery = source.IndexOf("ShowBuiltIn(", StringComparison.Ordinal);
+        // 扫描从开关检查之后开始：文件靠前还有"设置页预览"的 ShowBuiltIn 调用，与投递顺序无关。
+        int builtInDelivery = enabledCheck < 0
+            ? -1
+            : source.IndexOf("ShowBuiltIn(", enabledCheck, StringComparison.Ordinal);
 
         Assert.True(enabledCheck >= 0 && builtInDelivery > enabledCheck);
         Assert.Contains("return;", source[enabledCheck..builtInDelivery], StringComparison.Ordinal);
@@ -279,7 +282,7 @@ public class SettingsMarkupTests
             "SecRandom/ViewModels/MainPages/QuickDrawPageViewModel.cs"));
 
         Assert.Contains("UsesBuiltInNotificationService(NotificationSettingsType.QuickDraw)", appSource, StringComparison.Ordinal);
-        Assert.Contains("StartAuthorizedTriggeredDrawAsync()", appSource, StringComparison.Ordinal);
+        Assert.Contains("StartAuthorizedTriggeredDrawAsync(count)", appSource, StringComparison.Ordinal);
         Assert.Contains("BeginBuiltInNotificationPresentationAsync(", viewModelSource, StringComparison.Ordinal);
         Assert.Contains("skipPreview = !showBuiltInNotificationAnimation;", viewModelSource, StringComparison.Ordinal);
     }

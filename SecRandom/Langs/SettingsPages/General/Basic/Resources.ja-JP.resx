@@ -114,4 +114,16 @@
   <data name="S_SimpleMode_Enabled_D">
     <value>抽選の本質に立ち返り、点名のみを主要機能として残します；その他の機能と設定項目は非表示になり既定の設定で動作します；再起動後に反映</value>
   </data>
+  <data name="S_General">
+    <value>一般</value>
+  </data>
+  <data name="S_StartupAndWindow">
+    <value>起動とウィンドウ</value>
+  </data>
+  <data name="S_Integration">
+    <value>システム統合</value>
+  </data>
+  <data name="S_Recovery">
+    <value>クラッシュ復旧</value>
+  </data>
 </root>

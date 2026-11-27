@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using SecRandom.Core.Enums.Configs;
+using SecRandom.Core.Services.FloatingWindow;
 
 namespace SecRandom.Core.Models.SubConfigs;
 
@@ -8,7 +9,8 @@ public partial class FloatingWindowSettingsConfig : ObservableObject
     [ObservableProperty] private bool _startupDisplayFloatingWindow = true;
 
     /// <summary>
-    ///     在屏幕左右两侧各显示一扇悬浮窗。开启后两扇窗分别钉在左/右边缘，只能纵向移动。
+    ///     在屏幕左右两侧各显示一扇悬浮窗。开启后主窗钉在它原本那一侧、另一侧补一扇副窗，
+    ///     两扇窗分别钉在各自边缘，只能纵向移动。
     /// </summary>
     [ObservableProperty] private bool _showOnBothSides = false;
 
@@ -23,7 +25,7 @@ public partial class FloatingWindowSettingsConfig : ObservableObject
     [ObservableProperty] private bool _syncBothSidesAnchor = true;
 
     /// <summary>
-    ///     右侧副窗的纵向锚点（屏幕坐标里窗口中心 Y）。为 <c>null</c> 时副窗跟随主窗的纵向位置。
+    ///     另一侧副窗的纵向锚点（屏幕坐标里窗口中心 Y）。为 <c>null</c> 时副窗跟随主窗的纵向位置。
     /// </summary>
     /// <remarks>
     ///     用可空整数是为了让"还没记住过"与"记住的是 0"可区分；控制面目录按类型归类，
@@ -60,6 +62,16 @@ public partial class FloatingWindowSettingsConfig : ObservableObject
     [ObservableProperty] private int _stickToEdgeRecoverSeconds = 3;
     [ObservableProperty] private int _stickToEdgeDisplayStyle = 1;
     [ObservableProperty] private int _dockedWindowSize = 32;
+
+    // 收纳手柄的“文字”样式：设置页会把本地化默认文字写入这里；空字符串仅兼容旧配置，渲染时仍回退。
+    // 允许的语言与长度由 FloatingWindowDockHandle 决定，非中文语言不限“一个字”。
+    [ObservableProperty] private string _stickToEdgeDisplayText = string.Empty;
+
+    // 收纳手柄的“图标”样式：图标字形为空时回退到默认头像图标，要恢复默认就把这个值清空
+    [ObservableProperty] private string _stickToEdgeDisplayIconGlyph = string.Empty;
+
+    // 收纳手柄的自定义图片文件名，与 FloatingWindowIconService 管理的 PNG 同名
+    [ObservableProperty] private string _stickToEdgeDisplayIconImage = string.Empty;
     [ObservableProperty] private bool _draggable = true;
 
     /// <summary>
@@ -74,13 +86,22 @@ public partial class FloatingWindowSettingsConfig : ObservableObject
     // closes. This is not the same thing as DoNotStealFocus above: that one would avoid taking the foreground
     // at all, while this one hands it back after the result has been shown and closed.
     [ObservableProperty] private bool _restoreFocusAfterQuickDraw;
-    [ObservableProperty] private int _floatingWindowSize = 56;
-    // 悬浮窗自定义文字：默认关闭；空字符串等于不显示，旧配置缺字段时按默认值加载
+    // 悬浮窗自定义文字：默认关闭；空字符串等于不显示，旧配置缺字段时按默认值加载。
     [ObservableProperty] private bool _enableFloatingWindowText;
     [ObservableProperty] private string _floatingWindowText = string.Empty;
-    // 自定义文字字号（像素）：0 表示跟随悬浮窗尺寸自动缩放，与按钮字号保持同一比例
+
+    // 自定义文字字号（像素）：0 表示跟随悬浮窗尺寸自动缩放，与按钮字号保持同一比例。
     [ObservableProperty] private int _floatingWindowTextFontSize;
-    [ObservableProperty] private int _longPressDuration = 500;
+    [ObservableProperty] private int _floatingWindowSize = 56;
+    [ObservableProperty]
+    private int _longPressDuration = QuickDrawLongPressGesture.DefaultHoldDurationMilliseconds;
+
+    /// <summary>
+    ///     闪抽按钮支持长按快选：按住时按钮四周走一圈蓝→绿进度环，按住满
+    ///     <see cref="LongPressDuration" /> 毫秒后浮窗收起成球、左侧滑出 1–5 人快选滑轨，
+    ///     松手即按选中的头像开抽。关掉后闪抽按钮回到"点一下抽 1 人"的老行为。
+    /// </summary>
+    [ObservableProperty] private bool _enableQuickDrawLongPress = true;
     [ObservableProperty] private bool _doNotStealFocus = true;
     [ObservableProperty] private bool _hideOnForeground = false;
     [ObservableProperty] private string _hideOnForegroundWindowTitles = string.Empty;

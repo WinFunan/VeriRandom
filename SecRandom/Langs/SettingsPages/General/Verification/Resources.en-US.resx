@@ -705,4 +705,58 @@ It prevents replacement of local draw code, random seeds, or result files during
   <data name="M_PrioritizeClassWarning" xml:space="preserve">
     <value>Trustworthiness may be affected: a draw that fell back is no longer a server-locked formal notarization, and a draw that reached local entropy cannot show its entropy was not substituted. The proof records the source actually used, but it may be weaker than the mode you selected</value>
   </data>
+  <data name="M_FormalNotarizationUnsupportedForOrchestration" xml:space="preserve">
+    <value>Formal notarization does not support orchestrated draws. Switch to random or fair sampling and try again</value>
+  </data>
+  <data name="M_FormalNotarizationRosterMissing" xml:space="preserve">
+    <value>Formal notarization requires a roster digest matching the active draw list</value>
+  </data>
+  <data name="M_FormalNotarizationAlgorithmUnsupported" xml:space="preserve">
+    <value>The selected algorithm is not registered for formal notarization</value>
+  </data>
+  <data name="C_OpenProofPlayback">
+    <value>Open proof playback center</value>
+  </data>
+  <data name="C_ProofPlaybackTime">
+    <value>Time</value>
+  </data>
+  <data name="C_ProofPlaybackKind">
+    <value>Type</value>
+  </data>
+  <data name="C_ProofPlaybackAlgorithm">
+    <value>Algorithm</value>
+  </data>
+  <data name="C_ProofPlaybackCandidates">
+    <value>Candidates</value>
+  </data>
+  <data name="C_ProofPlaybackResults">
+    <value>Results</value>
+  </data>
+  <data name="C_ProofPlaybackStatus">
+    <value>Status</value>
+  </data>
+  <data name="C_ProofPlaybackProofId">
+    <value>ProofId</value>
+  </data>
+  <data name="O_ProofPlaybackStudent">
+    <value>Roll call</value>
+  </data>
+  <data name="O_ProofPlaybackPrize">
+    <value>Lottery</value>
+  </data>
+  <data name="O_ProofPlaybackNumber">
+    <value>Random number</value>
+  </data>
+  <data name="O_ProofPlaybackDraw">
+    <value>Draw</value>
+  </data>
+  <data name="C_ProofPlaybackNumberAlgorithm">
+    <value>Range permutation</value>
+  </data>
+  <data name="C_ProofPlaybackUnknownAlgorithm">
+    <value>Unknown algorithm</value>
+  </data>
+  <data name="C_ProofPlaybackGroupAlgorithm">
+    <value>Uniform groups, uniform members</value>
+  </data>
 </root>
