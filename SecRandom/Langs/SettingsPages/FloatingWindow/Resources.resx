@@ -264,4 +264,37 @@
   <data name="S_Interaction_DragHandle_D" xml:space="preserve">
     <value>只允许从悬浮窗顶部的小手柄拖动；点按按钮时即使手稍微歪一下也会识别为点击，不再被误判成拖动（默认开启）</value>
   </data>
+  <data name="S_Interaction_QuickDrawLongPress" xml:space="preserve">
+    <value>长按闪抽快速选人</value>
+  </data>
+  <data name="S_Interaction_QuickDrawLongPress_D" xml:space="preserve">
+    <value>按住闪抽按钮可先选人数再抽取，短按仍只抽 1 人</value>
+  </data>
+  <data name="S_Dock_Text" xml:space="preserve">
+    <value>手柄文字</value>
+  </data>
+  <data name="S_Dock_Text_D" xml:space="preserve">
+    <value>收纳手柄上显示的文字，中文只允许一个字，其它语言最多四个字符</value>
+  </data>
+  <data name="S_Dock_Icon" xml:space="preserve">
+    <value>手柄图标</value>
+  </data>
+  <data name="S_Dock_Icon_D" xml:space="preserve">
+    <value>收纳手柄上显示的图标，可以选择内置图标或导入图片</value>
+  </data>
+  <data name="C_DockPickIcon" xml:space="preserve">
+    <value>选择图标</value>
+  </data>
+  <data name="C_DockImportImage" xml:space="preserve">
+    <value>导入图片</value>
+  </data>
+  <data name="C_DockResetIcon" xml:space="preserve">
+    <value>恢复默认</value>
+  </data>
+  <data name="M_DockImageType" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="M_DockIconImportFailed" xml:space="preserve">
+    <value>无法使用这张图片</value>
+  </data>
 </root>

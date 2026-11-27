@@ -578,4 +578,7 @@ VeriRandom 以 GNU GPLv3 许可发布；GPLv3 允许您运行、研究、修改�
   <data name="M_ProofRetentionWarning" xml:space="preserve">
     <value>自动清除会让旧证明无法再参与复核：本机只能核对保留下来的那一段，越早删除，「从最早一次抽取开始核对」就越不可能。每份证明只有几 KB，永久保留通常不是负担</value>
   </data>
+  <data name="M_SelectListFirst" xml:space="preserve">
+        <value>请先选择一份名单</value>
+    </data>
 </root>

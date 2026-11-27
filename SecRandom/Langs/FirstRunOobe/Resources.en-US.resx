@@ -563,4 +563,7 @@ No data was changed</value>
   <data name="M_ProofRetentionWarning" xml:space="preserve">
     <value>Automatic cleanup ends the ability to re-check old draws: this machine can only verify whatever survives, and the earlier a proof is deleted the less "check it from the very first draw" stays possible. A proof is only a few KB, so keeping them forever is usually not a burden</value>
   </data>
+  <data name="M_SelectListFirst" xml:space="preserve">
+        <value>Select a list first</value>
+    </data>
 </root>

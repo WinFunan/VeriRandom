@@ -249,4 +249,37 @@
   <data name="S_Interaction_DragHandle_D" xml:space="preserve">
     <value>Only the small handle at the top of the floating window moves it; a tap on a button stays a click even if your finger drifts, instead of being read as a drag (on by default)</value>
   </data>
+  <data name="S_Interaction_QuickDrawLongPress">
+    <value>Long-press quick draw picker</value>
+  </data>
+  <data name="S_Interaction_QuickDrawLongPress_D">
+    <value>Hold the quick draw button to choose how many students to draw; a short click still draws 1</value>
+  </data>
+  <data name="S_Dock_Text">
+    <value>Handle text</value>
+  </data>
+  <data name="S_Dock_Text_D">
+    <value>Text shown on the collapsed handle; Chinese allows a single character and other languages up to four</value>
+  </data>
+  <data name="S_Dock_Icon">
+    <value>Handle icon</value>
+  </data>
+  <data name="S_Dock_Icon_D">
+    <value>Icon shown on the collapsed handle; pick a built-in icon or import an image</value>
+  </data>
+  <data name="C_DockPickIcon">
+    <value>Choose icon</value>
+  </data>
+  <data name="C_DockImportImage">
+    <value>Import image</value>
+  </data>
+  <data name="C_DockResetIcon">
+    <value>Reset</value>
+  </data>
+  <data name="M_DockImageType">
+    <value>Images</value>
+  </data>
+  <data name="M_DockIconImportFailed">
+    <value>That image could not be used</value>
+  </data>
 </root>

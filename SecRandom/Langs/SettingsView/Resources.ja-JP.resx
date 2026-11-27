@@ -411,4 +411,7 @@
   <data name="Account_CopyFailed" xml:space="preserve">
     <value>コピーに失敗しました</value>
   </data>
+  <data name="C_TransferOpenMainWebsite" xml:space="preserve">
+    <value>公式サイトを開く</value>
+  </data>
 </root>

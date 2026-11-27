@@ -563,4 +563,7 @@ VeriRandom は GNU GPLv3 の下で公開されています。GPLv3 は、ソフ�
   <data name="M_ProofRetentionWarning" xml:space="preserve">
     <value>自動削除は古い証明の再照合を終わらせます。本機で照合できるのは残っている範囲だけで、早く削るほど「最初の抽選から照合する」ことは難しくなります。1 件は数 KB なので、永久保存は通常負担になりません</value>
   </data>
+  <data name="M_SelectListFirst" xml:space="preserve">
+        <value>先にリストを選択してください</value>
+    </data>
 </root>

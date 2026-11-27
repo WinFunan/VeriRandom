@@ -180,4 +180,46 @@
   <data name="C_LotteryHistoryGroupSelector">
     <value>Show the history record group selector on the lottery page</value>
   </data>
+  <data name="S_OverviewData">
+    <value>Overview data</value>
+  </data>
+  <data name="S_OverviewData_D">
+    <value>Cumulative draw statistics are stored separately from history records</value>
+  </data>
+  <data name="C_ClearOverview">
+    <value>Clear overview data</value>
+  </data>
+  <data name="M_ClearOverview_Title">
+    <value>Clear overview data</value>
+  </data>
+  <data name="M_ClearOverview_Content">
+    <value>This clears cumulative roll-call, lottery, and random-number statistics without deleting history records</value>
+  </data>
+  <data name="M_ClearOverview_Failed">
+    <value>Failed to clear overview data</value>
+  </data>
+  <data name="C_ClearOverview_All">
+    <value>Clear all</value>
+  </data>
+  <data name="C_ClearOverview_RollCall">
+    <value>Roll call</value>
+  </data>
+  <data name="C_ClearOverview_Lottery">
+    <value>Lottery</value>
+  </data>
+  <data name="C_ClearOverview_RandomNumbers">
+    <value>Random numbers</value>
+  </data>
+  <data name="M_ClearOverview_RollCallContent">
+    <value>This clears overview statistics for all roll-call lists without deleting history records</value>
+  </data>
+  <data name="M_ClearOverview_LotteryContent">
+    <value>This clears overview statistics for all prize pools without deleting history records</value>
+  </data>
+  <data name="M_ClearOverview_RandomNumbersContent">
+    <value>This clears random-number overview statistics without deleting history records</value>
+  </data>
+  <data name="M_ClearOverview_ProfileContent">
+    <value>This clears overview statistics for "{0}" without deleting history records</value>
+  </data>
 </root>

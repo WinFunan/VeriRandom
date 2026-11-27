@@ -271,4 +271,18 @@
   <data name="MultiInstance_Unreachable" xml:space="preserve">
         <value>実行中の SecRandom を開けませんでした。タスクバーまたはトレイから探してください</value>
     </data>
+  <data name="C_QuickPickExit" xml:space="preserve">
+        <value>キャンセル</value>
+    </data>
+  <data name="M_DataRootUnavailableTitle" xml:space="preserve">
+    <value>データフォルダーを使用できません</value>
+  </data>
+  <data name="M_DataRootUnavailableContent" xml:space="preserve">
+    <value>SecRandom はデータフォルダーを作成または書き込みできないため、起動を続行できません。
+
+データフォルダー: {0}
+エラー: {1}
+
+このフォルダーのアクセス権を確認するか、--data-root で別の場所を指定してください。</value>
+  </data>
 </root>

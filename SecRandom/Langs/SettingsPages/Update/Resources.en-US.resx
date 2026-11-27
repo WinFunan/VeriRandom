@@ -210,4 +210,7 @@
   <data name="M_UnknownPackageKind">
     <value>The update manifest contains an unknown installer type.</value>
   </data>
+  <data name="M_DataRootInsidePayload">
+    <value>The data directory is inside the version directory this update replaces, so updating would orphan it. Move the data directory first (Settings → General → Storage location), then retry the update.</value>
+  </data>
 </root>

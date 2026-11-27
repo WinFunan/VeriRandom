@@ -302,4 +302,24 @@
   <data name="M_AddMemberDuplicateSuccess">
     <value>メンバーを追加しました。番号が重複しています</value>
   </data>
+  <data name="M_DeleteMemberShiftContent">
+    <value>現在の番号は {0} です。後ろの {1} 件の数字の番号をまとめて 1 つ前へ移動できます
+
+{2}</value>
+  </data>
+  <data name="M_DeleteMemberShiftPrimary">
+    <value>削除して番号を前へ移動</value>
+  </data>
+  <data name="M_DeleteMemberSecondary">
+    <value>削除のみ</value>
+  </data>
+  <data name="M_DeleteMemberShiftedSuccess">
+    <value>メンバーを削除しました。{0} 件の番号を前へ移動しました</value>
+  </data>
+  <data name="C_NoList" xml:space="preserve">
+        <value>リストがありません</value>
+    </data>
+  <data name="C_NoList_D" xml:space="preserve">
+        <value>リストがありません。「新しいリスト」をクリックして最初のリストを作成してください</value>
+    </data>
 </root>

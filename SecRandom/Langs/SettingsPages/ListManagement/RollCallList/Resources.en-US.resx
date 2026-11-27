@@ -302,4 +302,24 @@ Shifting would still leave duplicate numbers, so it cannot be done automatically
   <data name="M_AddMemberDuplicateSuccess">
     <value>Member added with a duplicate number</value>
   </data>
+  <data name="M_DeleteMemberShiftContent">
+    <value>The current number is {0}. The {1} later numeric numbers can all move forward by one
+
+{2}</value>
+  </data>
+  <data name="M_DeleteMemberShiftPrimary">
+    <value>Delete and shift numbers</value>
+  </data>
+  <data name="M_DeleteMemberSecondary">
+    <value>Delete only</value>
+  </data>
+  <data name="M_DeleteMemberShiftedSuccess">
+    <value>Member deleted, {0} numbers shifted</value>
+  </data>
+  <data name="C_NoList" xml:space="preserve">
+        <value>No list yet</value>
+    </data>
+  <data name="C_NoList_D" xml:space="preserve">
+        <value>No list yet - click New list to create your first one</value>
+    </data>
 </root>

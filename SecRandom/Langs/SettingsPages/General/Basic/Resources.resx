@@ -1,126 +1,154 @@
 <?xml version="1.0" encoding="utf-8"?>
-
 <root>
-    <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata"
-                id="root"
-                xmlns="">
-        <xsd:element name="root" msdata:IsDataSet="true">
-
-        </xsd:element>
-    </xsd:schema>
-    <resheader name="resmimetype">
-        <value>text/microsoft-resx</value>
-    </resheader>
-    <resheader name="version">
-        <value>1.3</value>
-    </resheader>
-    <resheader name="reader">
-        <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral,
+  <xsd:schema xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata" id="root" xmlns="">
+    <xsd:element name="root" msdata:IsDataSet="true"></xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>1.3</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=2.0.0.0, Culture=neutral,
             PublicKeyToken=b77a5c561934e089
         </value>
-    </resheader>
-    <resheader name="writer">
-        <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral,
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=2.0.0.0, Culture=neutral,
             PublicKeyToken=b77a5c561934e089
         </value>
-    </resheader>
-    <data name="M_DesktopIntegrationFailed" xml:space="preserve">
+  </resheader>
+  <data name="M_DesktopIntegrationFailed" xml:space="preserve">
         <value>无法应用“{0}”设置：{1}</value>
     </data>
-    <data name="S_Behavior" xml:space="preserve">
+  <data name="S_Behavior" xml:space="preserve">
         <value>行为</value>
     </data>
-    <data name="S_Behavior_Autostart" xml:space="preserve">
+  <data name="S_Behavior_Autostart" xml:space="preserve">
         <value>开机自启</value>
     </data>
-    <data name="S_Behavior_Autostart_D" xml:space="preserve">
+  <data name="S_Behavior_Autostart_D" xml:space="preserve">
         <value>设置软件是否随系统启动自动运行</value>
     </data>
-    <data name="S_Behavior_ShowStartupWindow" xml:space="preserve">
+  <data name="S_Behavior_ShowStartupWindow" xml:space="preserve">
         <value>启动显示主窗口</value>
     </data>
-    <data name="S_Behavior_ShowStartupWindow_D" xml:space="preserve">
+  <data name="S_Behavior_ShowStartupWindow_D" xml:space="preserve">
         <value>设置软件启动时是否自动显示主窗口</value>
     </data>
-    <data name="S_Behavior_AutoSaveWindowSize" xml:space="preserve">
+  <data name="S_Behavior_AutoSaveWindowSize" xml:space="preserve">
         <value>自动保存窗口大小</value>
     </data>
-    <data name="S_Behavior_AutoSaveWindowSize_D" xml:space="preserve">
+  <data name="S_Behavior_AutoSaveWindowSize_D" xml:space="preserve">
         <value>是否自动保存窗口大小</value>
     </data>
-    <data name="S_Behavior_MainWindowTopmostMode" xml:space="preserve">
+  <data name="S_Behavior_MainWindowTopmostMode" xml:space="preserve">
         <value>主窗口置顶模式</value>
     </data>
-    <data name="S_Behavior_MainWindowTopmostMode_D" xml:space="preserve">
+  <data name="S_Behavior_MainWindowTopmostMode_D" xml:space="preserve">
         <value>选择主窗口置顶方式（UIAccess 在重启时请求管理员权限以获取系统 UIAccess 令牌；取消或失败时本次启动回退为普通置顶）</value>
     </data>
-    <data name="S_Behavior_MainWindowTopmostMode_NonWindows_D" xml:space="preserve">
+  <data name="S_Behavior_MainWindowTopmostMode_NonWindows_D" xml:space="preserve">
         <value>选择主窗口是否保持在其他窗口上方</value>
     </data>
-    <data name="S_Behavior_BackgroundResident" xml:space="preserve">
+  <data name="S_Behavior_BackgroundResident" xml:space="preserve">
         <value>后台驻留</value>
     </data>
-    <data name="S_Behavior_BackgroundResident_D" xml:space="preserve">
+  <data name="S_Behavior_BackgroundResident_D" xml:space="preserve">
         <value>关闭所有窗口后是否仍在后台常驻</value>
     </data>
-    <data name="S_Behavior_UrlProtocol" xml:space="preserve">
+  <data name="S_Behavior_UrlProtocol" xml:space="preserve">
         <value>URL 协议注册 &amp; IPC 服务</value>
     </data>
-    <data name="S_Behavior_UrlProtocol_D" xml:space="preserve">
+  <data name="S_Behavior_UrlProtocol_D" xml:space="preserve">
         <value>注册自定义 URL 协议 (verirandom://)，并启用 IPC 通信，支持链接启动与外部联动</value>
-    </data><data name="S_Behavior_LegacyUrlProtocol" xml:space="preserve"><value>兼容 secrandom:// 链接</value></data><data name="S_Behavior_LegacyUrlProtocol_D" xml:space="preserve"><value>额外注册上游的 secrandom:// 协议，使已有的 secrandom:// 链接与联动指向本程序；同一协议只能有一个持有者，若同时安装了上游 SecRandom，后注册的一方会抢占它，可能导致链接指向错误的程序或对方失效</value></data><data name="C_LegacyUrlProtocol_Title" xml:space="preserve"><value>注册兼容协议 secrandom://</value></data><data name="C_LegacyUrlProtocol_Body" xml:space="preserve"><value>一个 URL 协议在同一用户下只能有一个持有者；开启后本程序会抢占 secrandom://，若同时安装上游 SecRandom，对方的 secrandom:// 链接将转由本程序处理，反之亦然，取决于最后注册的一方；由此产生的接口不兼容、联动失效或行为异常由你自行承担，本程序不为此负责</value></data><data name="C_LegacyUrlProtocol_Confirm" xml:space="preserve"><value>我已了解，仍然开启</value></data>
-    <data name="O_MainWindowTopmostMode_None" xml:space="preserve">
+    </data>
+  <data name="S_Behavior_LegacyUrlProtocol" xml:space="preserve">
+    <value>兼容 secrandom:// 链接</value>
+  </data>
+  <data name="S_Behavior_LegacyUrlProtocol_D" xml:space="preserve">
+    <value>额外注册上游的 secrandom:// 协议，使已有的 secrandom:// 链接与联动指向本程序；同一协议只能有一个持有者，若同时安装了上游 SecRandom，后注册的一方会抢占它，可能导致链接指向错误的程序或对方失效</value>
+  </data>
+  <data name="C_LegacyUrlProtocol_Title" xml:space="preserve">
+    <value>注册兼容协议 secrandom://</value>
+  </data>
+  <data name="C_LegacyUrlProtocol_Body" xml:space="preserve">
+    <value>一个 URL 协议在同一用户下只能有一个持有者；开启后本程序会抢占 secrandom://，若同时安装上游 SecRandom，对方的 secrandom:// 链接将转由本程序处理，反之亦然，取决于最后注册的一方；由此产生的接口不兼容、联动失效或行为异常由你自行承担，本程序不为此负责</value>
+  </data>
+  <data name="C_LegacyUrlProtocol_Confirm" xml:space="preserve">
+    <value>我已了解，仍然开启</value>
+  </data>
+  <data name="O_MainWindowTopmostMode_None" xml:space="preserve">
         <value>关闭置顶</value>
     </data>
-    <data name="O_MainWindowTopmostMode_Topmost" xml:space="preserve">
+  <data name="O_MainWindowTopmostMode_Topmost" xml:space="preserve">
         <value>置顶</value>
     </data>
-    <data name="O_MainWindowTopmostMode_UiAccess" xml:space="preserve">
+  <data name="O_MainWindowTopmostMode_UiAccess" xml:space="preserve">
         <value>UIAccess 置顶</value>
     </data>
-    <data name="S_Behavior_Language" xml:space="preserve">
+  <data name="S_Behavior_Language" xml:space="preserve">
         <value>显示语言</value>
     </data>
-    <data name="S_Behavior_Language_D" xml:space="preserve">
+  <data name="S_Behavior_Language_D" xml:space="preserve">
         <value>切换软件界面语言（重启软件后生效）</value>
     </data>
-    <data name="S_Behavior_CrashRecovery" xml:space="preserve">
+  <data name="S_Behavior_CrashRecovery" xml:space="preserve">
         <value>崩溃恢复</value>
     </data>
-    <data name="S_Behavior_CrashRecovery_D" xml:space="preserve">
+  <data name="S_Behavior_CrashRecovery_D" xml:space="preserve">
         <value>选择程序崩溃后的恢复方式</value>
     </data>
-    <data name="O_CrashRecoveryMode_None" xml:space="preserve">
+  <data name="O_CrashRecoveryMode_None" xml:space="preserve">
         <value>关闭</value>
     </data>
-    <data name="O_CrashRecoveryMode_RestartOnly" xml:space="preserve">
+  <data name="O_CrashRecoveryMode_RestartOnly" xml:space="preserve">
         <value>仅自动重启</value>
     </data>
-    <data name="O_CrashRecoveryMode_PromptThenRestart" xml:space="preserve">
+  <data name="O_CrashRecoveryMode_PromptThenRestart" xml:space="preserve">
         <value>显示恢复页</value>
     </data>
-    <data name="O_CrashRecoveryMode_PromptAndRestart" xml:space="preserve">
+  <data name="O_CrashRecoveryMode_PromptAndRestart" xml:space="preserve">
         <value>显示恢复页并自动重启</value>
     </data>
-    <data name="S_Behavior_DisableCrashedPlugin" xml:space="preserve">
+  <data name="S_Behavior_DisableCrashedPlugin" xml:space="preserve">
         <value>插件崩溃自动禁用</value>
     </data>
-    <data name="S_Behavior_DisableCrashedPlugin_D" xml:space="preserve">
+  <data name="S_Behavior_DisableCrashedPlugin_D" xml:space="preserve">
         <value>插件导致崩溃时自动禁用该插件，下次启动不再加载</value>
     </data>
-    <data name="S_Performance" xml:space="preserve">
+  <data name="S_Performance" xml:space="preserve">
         <value>性能</value>
     </data>
-    <data name="S_Performance_LowSpecMode" xml:space="preserve">
+  <data name="S_Performance_LowSpecMode" xml:space="preserve">
         <value>低配模式</value>
     </data>
-    <data name="S_Performance_LowSpecMode_D" xml:space="preserve">
+  <data name="S_Performance_LowSpecMode_D" xml:space="preserve">
         <value>关闭页面与弹窗动画、降低图片缩放质量，并停用主窗口与设置窗口的半透明背景；不影响抽取动画与悬浮窗，需重启生效</value>
     </data>
-    <data name="S_SimpleMode_Enabled" xml:space="preserve">
+  <data name="S_SimpleMode_Enabled" xml:space="preserve">
         <value>简洁模式</value>
     </data>
-    <data name="S_SimpleMode_Enabled_D" xml:space="preserve">
+  <data name="S_SimpleMode_Enabled_D" xml:space="preserve">
         <value>回归抽取的本质，仅保留点名这个主要功能；其余功能及其设置项隐藏并按默认设置运行，切换后需重启生效</value>
+    </data>
+  <data name="S_General" xml:space="preserve">
+    <value>常规</value>
+  </data>
+  <data name="S_StartupAndWindow" xml:space="preserve">
+    <value>启动与窗口</value>
+  </data>
+  <data name="S_Integration" xml:space="preserve">
+    <value>系统集成</value>
+  </data>
+  <data name="S_Recovery" xml:space="preserve">
+    <value>崩溃恢复</value>
+  </data>
+  <data name="S_Behavior_AutomationIpc" xml:space="preserve">
+        <value>自动化 IPC 服务</value>
+    </data>
+  <data name="S_Behavior_AutomationIpc_D" xml:space="preserve">
+        <value>允许本机同一用户的其他程序通过命名管道读取状态并执行受保护操作，URL 激活不受此开关影响</value>
     </data>
 </root>

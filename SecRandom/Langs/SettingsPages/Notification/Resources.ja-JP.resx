@@ -570,4 +570,184 @@
   <data name="S_Fullscreen_AccentFollowTheme_D">
     <value>テーマ色に従うか、カスタム色を選んで自分で色を指定します</value>
   </data>
+  <data name="S_FloatingWindow">
+    <value>内蔵通知フローティングウィンドウ</value>
+  </data>
+  <data name="S_FloatingWindow_Appearance">
+    <value>外観</value>
+  </data>
+  <data name="S_FloatingWindow_Playback">
+    <value>再生</value>
+  </data>
+  <data name="S_FloatingWindow_EnabledMonitor">
+    <value>フローティングウィンドウのモニター</value>
+  </data>
+  <data name="S_FloatingWindow_EnabledMonitor_D">
+    <value>内蔵通知ウィンドウを表示するモニターを指定し、未指定時はメインモニターを使用します</value>
+  </data>
+  <data name="S_FloatingWindow_WindowPosition">
+    <value>フローティングウィンドウの位置</value>
+  </data>
+  <data name="S_FloatingWindow_WindowPosition_D">
+    <value>内蔵通知ウィンドウの表示位置を選択します</value>
+  </data>
+  <data name="S_FloatingWindow_Offset">
+    <value>フローティングウィンドウのオフセット</value>
+  </data>
+  <data name="S_FloatingWindow_Offset_D">
+    <value>既定の内蔵通知位置からの水平・垂直オフセットを設定します</value>
+  </data>
+  <data name="S_FloatingWindow_Transparency">
+    <value>フローティングウィンドウの不透明度</value>
+  </data>
+  <data name="S_FloatingWindow_Transparency_D">
+    <value>内蔵通知ウィンドウの不透明度を設定します</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundStyle">
+    <value>背景スタイル</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundStyle_D">
+    <value>テーマに従う、単色、グラデーション、カスタム画像から選択</value>
+  </data>
+  <data name="S_Fullscreen_ThemeBackgroundOpacity">
+    <value>テーマ背景の不透明度</value>
+  </data>
+  <data name="S_Fullscreen_ThemeBackgroundOpacity_D">
+    <value>テーマ背景の不透明度を調整します（0% でデスクトップを表示）</value>
+  </data>
+  <data name="Page_FloatingWindow" xml:space="preserve">
+    <value>フローティング通知チャンネル</value>
+  </data>
+  <data name="S_FloatingWindow_AdaptiveForeground">
+    <value>前景色の自動調整</value>
+  </data>
+  <data name="S_FloatingWindow_AdaptiveForeground_D">
+    <value>ウィンドウ背後のデスクトップの明るさから白または黒の文字と枠線を選び、どの壁紙でも結果カードを読みやすくします。低スペックモードでは強制的に無効になります</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundImage">
+    <value>背景画像</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundImage_D">
+    <value>通知フローティングウィンドウの背景画像を選択、画像がない場合はテーマの背景色を使用</value>
+  </data>
+  <data name="C_FloatingWindow_ImportImage">
+    <value>画像を読み込む</value>
+  </data>
+  <data name="C_FloatingWindow_ClearImage">
+    <value>画像を削除</value>
+  </data>
+  <data name="M_FloatingWindowImageImported">
+    <value>通知ウィンドウの背景画像を更新しました</value>
+  </data>
+  <data name="M_FloatingWindowImageImportFailed">
+    <value>通知ウィンドウの背景画像を読み込めませんでした</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownStyle">
+    <value>カウントダウン表示</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownStyle_D">
+    <value>内蔵通知ウィンドウが閉じる前に残り時間をどう示すかを選びます</value>
+  </data>
+  <data name="O_CountdownStyle_Text">
+    <value>テキスト表示</value>
+  </data>
+  <data name="O_CountdownStyle_Edge">
+    <value>四辺のアウトライン</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownColorMode">
+    <value>カラーモード</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownColorMode_D">
+    <value>アウトラインをグラデーションにするか単色にするかを選びます</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownGradient">
+    <value>グラデーションの色</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownGradient_D">
+    <value>始点と終点の2色のみを使い、残り時間に応じて始点の色から終点の色へ徐々に変化します</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownSolidColor">
+    <value>単色</value>
+  </data>
+  <data name="S_FloatingWindow_CountdownSolidColor_D">
+    <value>アウトライン全体がこの一色になります</value>
+  </data>
+  <data name="O_CountdownColorMode_Gradient">
+    <value>グラデーション</value>
+  </data>
+  <data name="O_CountdownColorMode_Solid">
+    <value>単色</value>
+  </data>
+  <data name="C_CountdownColors_Gradient">
+    <value>始点と終点の色</value>
+  </data>
+  <data name="C_CountdownColors_Preview">
+    <value>プレビュー</value>
+  </data>
+  <data name="S_Common_Test" xml:space="preserve">
+    <value>通知テスト</value>
+  </data>
+  <data name="S_Common_Test_D" xml:space="preserve">
+    <value>実際の抽選を行わず、この通知チャネルでサンプル結果を表示します</value>
+  </data>
+  <data name="S_FloatingWindow_Preview" xml:space="preserve">
+    <value>フローティング通知プレビュー</value>
+  </data>
+  <data name="S_FloatingWindow_Preview_D" xml:space="preserve">
+    <value>実際の抽選を行わず、現在のフローティングウィンドウ設定でサンプル結果を表示します</value>
+  </data>
+  <data name="C_FloatingWindowPreview" xml:space="preserve">
+    <value>プレビューを表示</value>
+  </data>
+  <data name="C_TestNotification" xml:space="preserve">
+    <value>テストを表示</value>
+  </data>
+  <data name="M_NotificationTestUnavailable" xml:space="preserve">
+    <value>通知テストを利用できません</value>
+  </data>
+  <data name="M_NotificationTestClass" xml:space="preserve">
+    <value>SecRandom テスト</value>
+  </data>
+  <data name="M_NotificationTestStudent1" xml:space="preserve">
+    <value>テスト学生 1</value>
+  </data>
+  <data name="M_NotificationTestStudent2" xml:space="preserve">
+    <value>テスト学生 2</value>
+  </data>
+  <data name="M_NotificationTestPrize1" xml:space="preserve">
+    <value>テスト賞品 1</value>
+  </data>
+  <data name="M_NotificationTestPrize2" xml:space="preserve">
+    <value>テスト賞品 2</value>
+  </data>
+  <data name="S_FloatingWindow_ThemeBackgroundOpacity" xml:space="preserve">
+    <value>テーマ背景の不透明度</value>
+  </data>
+  <data name="S_FloatingWindow_ThemeBackgroundOpacity_D" xml:space="preserve">
+    <value>テーマ背景の不透明度を調整します（0% でデスクトップを表示）</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundColor" xml:space="preserve">
+    <value>単色</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundColor_D" xml:space="preserve">
+    <value>通知の背景に単色を使用</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundGradient" xml:space="preserve">
+    <value>グラデーション</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundGradient_D" xml:space="preserve">
+    <value>グラデーションの開始色と終了色を選択します</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundGradientAngle" xml:space="preserve">
+    <value>グラデーション角度</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundGradientAngle_D" xml:space="preserve">
+    <value>0 度は左から右 値を大きくすると時計回りに回転します</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundOpacity" xml:space="preserve">
+    <value>画像の不透明度</value>
+  </data>
+  <data name="S_FloatingWindow_BackgroundOpacity_D" xml:space="preserve">
+    <value>カスタム背景画像にのみ適用されます</value>
+  </data>
 </root>

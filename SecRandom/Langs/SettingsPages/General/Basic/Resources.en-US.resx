@@ -114,4 +114,16 @@
   <data name="S_SimpleMode_Enabled_D">
     <value>Get back to the essence of drawing with roll call as the only main feature; other features and their settings are hidden and run with default settings; restart required</value>
   </data>
+  <data name="S_General">
+    <value>General</value>
+  </data>
+  <data name="S_StartupAndWindow">
+    <value>Startup and window</value>
+  </data>
+  <data name="S_Integration">
+    <value>System integration</value>
+  </data>
+  <data name="S_Recovery">
+    <value>Crash recovery</value>
+  </data>
 </root>

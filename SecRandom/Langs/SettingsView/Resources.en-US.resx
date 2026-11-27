@@ -415,4 +415,7 @@ No recovery snapshot was created and no data was changed</value>
   <data name="Account_CopyFailed" xml:space="preserve">
     <value>Copy failed</value>
   </data>
+  <data name="C_TransferOpenMainWebsite" xml:space="preserve">
+    <value>Open main website</value>
+  </data>
 </root>

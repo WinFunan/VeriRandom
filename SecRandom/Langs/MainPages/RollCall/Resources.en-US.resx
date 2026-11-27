@@ -126,4 +126,13 @@ This badge can be turned off in More settings</value>
   <data name="M_NumberRangeEnd" xml:space="preserve">
      <value>End</value>
   </data>
+  <data name="M_DrawAuthorizationDenied" xml:space="preserve">
+     <value>Drawing was not authorized. Complete verification and try again</value>
+  </data>
+  <data name="M_DrawLocked" xml:space="preserve">
+     <value>Drawing is locked by the control console</value>
+  </data>
+  <data name="O_DrawGroups" xml:space="preserve">
+    <value>Draw all groups</value>
+  </data>
 </root>
