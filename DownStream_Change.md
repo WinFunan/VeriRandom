@@ -2415,7 +2415,7 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 ### 四、本地化与资源
 
 - 合并后的 `.resx` 以本分支为底（上游条目按语言并入，不覆盖本分支文案）。
-- 合并把部分 `.resx` 写成了非法 XML（冲突块切断 `<data>`），已整份重建；`SecRandom/Langs/**/Resources.Extra.cs` 是**临时补丁**：为 `.resx` 里存在、但类型化资源类没有的属性生成访问器，按目录识别 `ResourceManager.GetString` / `Text()` / `Get()` 三种形态，`SettingsPages/Debug`（`DebugStrings` 非 partial）跳过。正式收口时应重新生成 designer 并删除这些文件。
+- 合并把部分 `.resx` 写成了非法 XML（冲突块切断 `<data>`），已整份重建；合并期先用 `Resources.Extra.cs` 分部类兜住缺失的访问器，收尾时已把 26 个目录的缺失属性**按各目录自己的写法**（`ResourceManager.GetString("K", resourceCulture)` 块体 / `Get(nameof(K))` / `Text(nameof(K))`）直接补进对应 `Resources.Designer.cs`，并删除全部 `Resources.Extra.cs`。新增属性按文件命名空间形态（file-scoped 与块命名空间）插入到类体末尾，`SettingsPages/Debug` 仍不参与（`DebugStrings` 非 partial）。
 - 本分支新增的三语文案（如 `RD_*`、`M_JsonAi*`）目前只存在于补丁类中，`LocalizationHygieneTests` 因此仍报“designer 缺属性”，属于下一次收口的待办。
 
 ### 五、已知回归（未解决，必须在合并后跟踪）

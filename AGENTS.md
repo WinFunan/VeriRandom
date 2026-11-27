@@ -36,8 +36,7 @@ Maintenance contract:
 - 跟随上游采用：数据根解析与迁移窗口（`DataRootLaunchState` + `DataRootMigrationWindow`，由 `App` 在 Host 之前处理）、
   名单数据库 `ProfileRosterDatabase`（首次运行不再自动创建 `default` 名单）、编排抽取（`DrawOrchestratedStudentsAsync`）、
   通知渠道页与浮窗通知页、快速抽取抑制/集成独占/计时器独占/证明播放的 `App` 钩子、`ExternalEntropySourceClient` 信标来源。
-- `SecRandom/Langs/**/Resources.Extra.cs` 是合并期的临时访问器补丁（按目录识别 `ResourceManager`/`Text()`/`Get()` 三种形态，
-  `SettingsPages/Debug` 跳过），正式收口时应重新生成 designer 并删除；`LocalizationHygieneTests` 仍因此报 designer 缺属性。
+- 合并期临时使用的 `SecRandom/Langs/**/Resources.Extra.cs` 已收口：缺失的访问器按各目录自身写法补进对应 `Resources.Designer.cs` 后删除，仓库内不再有 Extra 文件；新增键时仍应写进 `.resx` + designer，不要重新引入分部补丁。
 - 已知回归：幕后附加设置的内部规则不再影响权重（上游删除，界面保留）。
 -->
 

@@ -346,5 +346,21 @@ namespace SecRandom.Langs.MainPages.History {
                 return ResourceManager.GetString("Tab_RollCall", resourceCulture);
             }
         }
+        public static string C_NextPage {
+             get {
+                return ResourceManager.GetString("C_NextPage", resourceCulture);
+             }
+        }
+        public static string C_PageStatus {
+             get {
+                return ResourceManager.GetString("C_PageStatus", resourceCulture);
+             }
+        }
+        public static string C_PreviousPage {
+             get {
+                return ResourceManager.GetString("C_PreviousPage", resourceCulture);
+             }
+        }
     }
 }
+

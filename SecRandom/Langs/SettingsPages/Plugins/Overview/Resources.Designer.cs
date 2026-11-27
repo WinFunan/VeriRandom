@@ -136,5 +136,7 @@ namespace SecRandom.Langs.SettingsPages.Plugins.Overview
         public static string C_Dependencies => ResourceManager.GetString("C_Dependencies", resourceCulture);
         public static string C_ProjectUrl => ResourceManager.GetString("C_ProjectUrl", resourceCulture);
         public static string M_InstallConfirmTitle => ResourceManager.GetString("M_InstallConfirmTitle", resourceCulture);
+        public static string M_VeriRandomPluginPackageFileType => ResourceManager.GetString("M_VeriRandomPluginPackageFileType", resourceCulture);
     }
 }
+

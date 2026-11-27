@@ -92,5 +92,11 @@ namespace SecRandom.Langs.SettingsPages.History {
                 return ResourceManager.GetString("S_HistoryGroup_New", resourceCulture);
             }
         }
+        public static string S_HistoryGroup_MoveNothing {
+             get {
+                return ResourceManager.GetString("S_HistoryGroup_MoveNothing", resourceCulture);
+             }
+        }
     }
 }
+

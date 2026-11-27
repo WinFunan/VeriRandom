@@ -1198,5 +1198,26 @@ namespace SecRandom.Langs.SettingsPages.Notification.Texts {
                 return ResourceManager.GetString("M_OfflineQrExporting", resourceCulture);
             }
         }
+        public static string C_JsonAiCopy {
+             get {
+                return ResourceManager.GetString("C_JsonAiCopy", resourceCulture);
+             }
+        }
+        public static string M_JsonAiCopied {
+             get {
+                return ResourceManager.GetString("M_JsonAiCopied", resourceCulture);
+             }
+        }
+        public static string M_JsonAiHint {
+             get {
+                return ResourceManager.GetString("M_JsonAiHint", resourceCulture);
+             }
+        }
+        public static string M_JsonAiTitle {
+             get {
+                return ResourceManager.GetString("M_JsonAiTitle", resourceCulture);
+             }
+        }
     }
 }
+

@@ -507,5 +507,96 @@ namespace SecRandom.Langs.SettingsPages.About {
                 return ResourceManager.GetString("M_ForkChangelogMissing", resourceCulture);
             }
         }
+        public static string C_CopyMachine {
+             get {
+                return ResourceManager.GetString("C_CopyMachine", resourceCulture);
+             }
+        }
+        public static string M_MachineCopied {
+             get {
+                return ResourceManager.GetString("M_MachineCopied", resourceCulture);
+             }
+        }
+        public static string M_MachineCopyFailed {
+             get {
+                return ResourceManager.GetString("M_MachineCopyFailed", resourceCulture);
+             }
+        }
+        public static string S_DrawModes {
+             get {
+                return ResourceManager.GetString("S_DrawModes", resourceCulture);
+             }
+        }
+        public static string S_DrawModes_D {
+             get {
+                return ResourceManager.GetString("S_DrawModes_D", resourceCulture);
+             }
+        }
+        public static string S_DrawModes_Engine {
+             get {
+                return ResourceManager.GetString("S_DrawModes_Engine", resourceCulture);
+             }
+        }
+        public static string S_Machine {
+             get {
+                return ResourceManager.GetString("S_Machine", resourceCulture);
+             }
+        }
+        public static string S_Machine_AppDirectory {
+             get {
+                return ResourceManager.GetString("S_Machine_AppDirectory", resourceCulture);
+             }
+        }
+        public static string S_Machine_Architecture {
+             get {
+                return ResourceManager.GetString("S_Machine_Architecture", resourceCulture);
+             }
+        }
+        public static string S_Machine_Architecture_Value {
+             get {
+                return ResourceManager.GetString("S_Machine_Architecture_Value", resourceCulture);
+             }
+        }
+        public static string S_Machine_D {
+             get {
+                return ResourceManager.GetString("S_Machine_D", resourceCulture);
+             }
+        }
+        public static string S_Machine_DataDirectory {
+             get {
+                return ResourceManager.GetString("S_Machine_DataDirectory", resourceCulture);
+             }
+        }
+        public static string S_Machine_Host {
+             get {
+                return ResourceManager.GetString("S_Machine_Host", resourceCulture);
+             }
+        }
+        public static string S_Machine_Processor {
+             get {
+                return ResourceManager.GetString("S_Machine_Processor", resourceCulture);
+             }
+        }
+        public static string S_Machine_Processor_Value {
+             get {
+                return ResourceManager.GetString("S_Machine_Processor_Value", resourceCulture);
+             }
+        }
+        public static string S_Machine_Runtime {
+             get {
+                return ResourceManager.GetString("S_Machine_Runtime", resourceCulture);
+             }
+        }
+        public static string S_Machine_System {
+             get {
+                return ResourceManager.GetString("S_Machine_System", resourceCulture);
+             }
+        }
+        public static string S_Machine_Version {
+             get {
+                return ResourceManager.GetString("S_Machine_Version", resourceCulture);
+             }
+        }
     }
 }
+

@@ -1084,5 +1084,16 @@ namespace SecRandom.Langs.FirstRunOobe {
             }
         }
         
+        public static string C_PrivacyEncouragement {
+             get {
+                return ResourceManager.GetString("C_PrivacyEncouragement", resourceCulture);
+             }
+        }
+        public static string M_SelectListFirst {
+             get {
+                return ResourceManager.GetString("M_SelectListFirst", resourceCulture);
+             }
+        }
     }
 }
+

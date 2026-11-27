@@ -781,5 +781,61 @@ namespace SecRandom.Langs.SettingsPages.FloatingWindow {
                 return ResourceManager.GetString("M_Buttons_CustomOpenFailed", resourceCulture);
             }
         }
+        public static string C_DockImportImage {
+             get {
+                return ResourceManager.GetString("C_DockImportImage", resourceCulture);
+             }
+        }
+        public static string C_DockPickIcon {
+             get {
+                return ResourceManager.GetString("C_DockPickIcon", resourceCulture);
+             }
+        }
+        public static string C_DockResetIcon {
+             get {
+                return ResourceManager.GetString("C_DockResetIcon", resourceCulture);
+             }
+        }
+        public static string M_DockIconImportFailed {
+             get {
+                return ResourceManager.GetString("M_DockIconImportFailed", resourceCulture);
+             }
+        }
+        public static string M_DockImageType {
+             get {
+                return ResourceManager.GetString("M_DockImageType", resourceCulture);
+             }
+        }
+        public static string S_Dock_Icon {
+             get {
+                return ResourceManager.GetString("S_Dock_Icon", resourceCulture);
+             }
+        }
+        public static string S_Dock_Icon_D {
+             get {
+                return ResourceManager.GetString("S_Dock_Icon_D", resourceCulture);
+             }
+        }
+        public static string S_Dock_Text {
+             get {
+                return ResourceManager.GetString("S_Dock_Text", resourceCulture);
+             }
+        }
+        public static string S_Dock_Text_D {
+             get {
+                return ResourceManager.GetString("S_Dock_Text_D", resourceCulture);
+             }
+        }
+        public static string S_Interaction_QuickDrawLongPress {
+             get {
+                return ResourceManager.GetString("S_Interaction_QuickDrawLongPress", resourceCulture);
+             }
+        }
+        public static string S_Interaction_QuickDrawLongPress_D {
+             get {
+                return ResourceManager.GetString("S_Interaction_QuickDrawLongPress_D", resourceCulture);
+             }
+        }
     }
 }
+

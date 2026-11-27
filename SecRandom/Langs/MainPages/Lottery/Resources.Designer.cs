@@ -65,5 +65,10 @@ namespace SecRandom.Langs.MainPages.Lottery {
         public static string O_NoStudentAssignment => ResourceManager.GetString("O_NoStudentAssignment", resourceCulture);
         public static string O_HistoryGroup => ResourceManager.GetString("O_HistoryGroup", resourceCulture);
         public static string O_HistoryGroupDefault => ResourceManager.GetString("O_HistoryGroupDefault", resourceCulture);
+        public static string M_DrawAuthorizationDenied => ResourceManager.GetString("M_DrawAuthorizationDenied", resourceCulture);
+        public static string M_DrawLocked => ResourceManager.GetString("M_DrawLocked", resourceCulture);
+        public static string M_LotteryDisabled => ResourceManager.GetString("M_LotteryDisabled", resourceCulture);
+        public static string O_DrawGroups => ResourceManager.GetString("O_DrawGroups", resourceCulture);
     }
 }
+

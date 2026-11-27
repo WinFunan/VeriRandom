@@ -186,5 +186,9 @@ namespace SecRandom.Langs.SettingsPages.Security {
         public static string C_SignedPolicy_KeySignHint => ResourceManager.GetString("C_SignedPolicy_KeySignHint", resourceCulture);
         public static string M_SignedPolicy_KeySigned => ResourceManager.GetString("M_SignedPolicy_KeySigned", resourceCulture);
         public static string M_SignedPolicy_KeySignFailed => ResourceManager.GetString("M_SignedPolicy_KeySignFailed", resourceCulture);
+        public static string S_SudoModeDuration => ResourceManager.GetString("S_SudoModeDuration", resourceCulture);
+        public static string S_SudoModeDuration_D => ResourceManager.GetString("S_SudoModeDuration_D", resourceCulture);
+        public static string S_SudoModeDurationUnit => ResourceManager.GetString("S_SudoModeDurationUnit", resourceCulture);
     }
 }
+

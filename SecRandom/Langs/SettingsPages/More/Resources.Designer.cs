@@ -105,5 +105,20 @@ namespace SecRandom.Langs.SettingsPages.More {
         public static string S_SettingsDigestBadge_D => ResourceManager.GetString("S_SettingsDigestBadge_D", resourceCulture);
         public static string C_RollCallHistoryGroupSelector => ResourceManager.GetString("C_RollCallHistoryGroupSelector", resourceCulture);
         public static string C_LotteryHistoryGroupSelector => ResourceManager.GetString("C_LotteryHistoryGroupSelector", resourceCulture);
+        public static string C_ClearOverview => ResourceManager.GetString("C_ClearOverview", resourceCulture);
+        public static string C_ClearOverview_All => ResourceManager.GetString("C_ClearOverview_All", resourceCulture);
+        public static string C_ClearOverview_Lottery => ResourceManager.GetString("C_ClearOverview_Lottery", resourceCulture);
+        public static string C_ClearOverview_RandomNumbers => ResourceManager.GetString("C_ClearOverview_RandomNumbers", resourceCulture);
+        public static string C_ClearOverview_RollCall => ResourceManager.GetString("C_ClearOverview_RollCall", resourceCulture);
+        public static string M_ClearOverview_Content => ResourceManager.GetString("M_ClearOverview_Content", resourceCulture);
+        public static string M_ClearOverview_Failed => ResourceManager.GetString("M_ClearOverview_Failed", resourceCulture);
+        public static string M_ClearOverview_LotteryContent => ResourceManager.GetString("M_ClearOverview_LotteryContent", resourceCulture);
+        public static string M_ClearOverview_ProfileContent => ResourceManager.GetString("M_ClearOverview_ProfileContent", resourceCulture);
+        public static string M_ClearOverview_RandomNumbersContent => ResourceManager.GetString("M_ClearOverview_RandomNumbersContent", resourceCulture);
+        public static string M_ClearOverview_RollCallContent => ResourceManager.GetString("M_ClearOverview_RollCallContent", resourceCulture);
+        public static string M_ClearOverview_Title => ResourceManager.GetString("M_ClearOverview_Title", resourceCulture);
+        public static string S_OverviewData => ResourceManager.GetString("S_OverviewData", resourceCulture);
+        public static string S_OverviewData_D => ResourceManager.GetString("S_OverviewData_D", resourceCulture);
     }
 }
+

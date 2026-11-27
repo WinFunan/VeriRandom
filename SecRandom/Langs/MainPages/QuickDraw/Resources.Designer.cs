@@ -43,4 +43,8 @@ public partial class Resources
     public static string M_NoMembers => ResourceManager.GetString(nameof(M_NoMembers), resourceCulture)!;
     public static string M_Ready => ResourceManager.GetString(nameof(M_Ready), resourceCulture)!;
     public static string M_ResetDone => ResourceManager.GetString(nameof(M_ResetDone), resourceCulture)!;
+    public static string M_Cooldown => ResourceManager.GetString(nameof(M_Cooldown), resourceCulture)!;
+    public static string M_DrawAuthorizationDenied => ResourceManager.GetString(nameof(M_DrawAuthorizationDenied), resourceCulture)!;
+    public static string M_DrawLocked => ResourceManager.GetString(nameof(M_DrawLocked), resourceCulture)!;
 }
+

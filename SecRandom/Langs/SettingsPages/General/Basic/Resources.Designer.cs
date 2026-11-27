@@ -377,5 +377,36 @@ namespace SecRandom.Langs.SettingsPages.General.Basic {
             }
         }
 
+        public static string S_Behavior_AutomationIpc {
+             get {
+                return ResourceManager.GetString("S_Behavior_AutomationIpc", resourceCulture);
+             }
+        }
+        public static string S_Behavior_AutomationIpc_D {
+             get {
+                return ResourceManager.GetString("S_Behavior_AutomationIpc_D", resourceCulture);
+             }
+        }
+        public static string S_General {
+             get {
+                return ResourceManager.GetString("S_General", resourceCulture);
+             }
+        }
+        public static string S_Integration {
+             get {
+                return ResourceManager.GetString("S_Integration", resourceCulture);
+             }
+        }
+        public static string S_Recovery {
+             get {
+                return ResourceManager.GetString("S_Recovery", resourceCulture);
+             }
+        }
+        public static string S_StartupAndWindow {
+             get {
+                return ResourceManager.GetString("S_StartupAndWindow", resourceCulture);
+             }
+        }
     }
 }
+

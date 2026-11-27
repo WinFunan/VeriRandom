@@ -264,5 +264,45 @@ namespace SecRandom.Langs.SettingsPages.Update {
                 return ResourceManager.GetString("S_Strategy_Source_D", resourceCulture);
             }
         }
+        public static string M_ArtifactHashMismatch => ResourceManager.GetString("M_ArtifactHashMismatch", resourceCulture);
+        public static string M_ArtifactLengthMismatch => ResourceManager.GetString("M_ArtifactLengthMismatch", resourceCulture);
+        public static string M_DataRootInsidePayload => ResourceManager.GetString("M_DataRootInsidePayload", resourceCulture);
+        public static string M_InstallerStartFailed => ResourceManager.GetString("M_InstallerStartFailed", resourceCulture);
+        public static string M_InstallerUnsupported => ResourceManager.GetString("M_InstallerUnsupported", resourceCulture);
+        public static string M_ManifestInvalid => ResourceManager.GetString("M_ManifestInvalid", resourceCulture);
+        public static string M_ManifestMismatch => ResourceManager.GetString("M_ManifestMismatch", resourceCulture);
+        public static string M_ManifestSignatureInvalid => ResourceManager.GetString("M_ManifestSignatureInvalid", resourceCulture);
+        public static string M_MetadataChannelMissing => ResourceManager.GetString("M_MetadataChannelMissing", resourceCulture);
+        public static string M_MetadataEmpty => ResourceManager.GetString("M_MetadataEmpty", resourceCulture);
+        public static string M_MetadataInvalid => ResourceManager.GetString("M_MetadataInvalid", resourceCulture);
+        public static string M_NoCompatibleArtifact => ResourceManager.GetString("M_NoCompatibleArtifact", resourceCulture);
+        public static string M_NoUpdateSourceAvailable => ResourceManager.GetString("M_NoUpdateSourceAvailable", resourceCulture);
+        public static string M_PortableLauncherMissing => ResourceManager.GetString("M_PortableLauncherMissing", resourceCulture);
+        public static string M_PublicKeyInvalid => ResourceManager.GetString("M_PublicKeyInvalid", resourceCulture);
+        public static string M_ReleaseManifestMissing => ResourceManager.GetString("M_ReleaseManifestMissing", resourceCulture);
+        public static string M_SectlMissingTag => ResourceManager.GetString("M_SectlMissingTag", resourceCulture);
+        public static string M_SectlReleaseOnly => ResourceManager.GetString("M_SectlReleaseOnly", resourceCulture);
+        public static string M_StatusCancelled => ResourceManager.GetString("M_StatusCancelled", resourceCulture);
+        public static string M_StatusChecking => ResourceManager.GetString("M_StatusChecking", resourceCulture);
+        public static string M_StatusDownloading => ResourceManager.GetString("M_StatusDownloading", resourceCulture);
+        public static string M_StatusPreparing => ResourceManager.GetString("M_StatusPreparing", resourceCulture);
+        public static string M_StatusReadyToInstall => ResourceManager.GetString("M_StatusReadyToInstall", resourceCulture);
+        public static string M_StatusRestarting => ResourceManager.GetString("M_StatusRestarting", resourceCulture);
+        public static string M_StatusUpdateAvailable => ResourceManager.GetString("M_StatusUpdateAvailable", resourceCulture);
+        public static string M_StatusUpdateAvailableSelect => ResourceManager.GetString("M_StatusUpdateAvailableSelect", resourceCulture);
+        public static string M_StatusUpToDate => ResourceManager.GetString("M_StatusUpToDate", resourceCulture);
+        public static string M_StatusVerifying => ResourceManager.GetString("M_StatusVerifying", resourceCulture);
+        public static string M_TargetVersionExists => ResourceManager.GetString("M_TargetVersionExists", resourceCulture);
+        public static string M_UnknownPackageKind => ResourceManager.GetString("M_UnknownPackageKind", resourceCulture);
+        public static string M_UpdateSourceUnavailable => ResourceManager.GetString("M_UpdateSourceUnavailable", resourceCulture);
+        public static string M_ZipAppDirectoryMissing => ResourceManager.GetString("M_ZipAppDirectoryMissing", resourceCulture);
+        public static string M_ZipEntryLimit => ResourceManager.GetString("M_ZipEntryLimit", resourceCulture);
+        public static string M_ZipInvalidPath => ResourceManager.GetString("M_ZipInvalidPath", resourceCulture);
+        public static string M_ZipLauncherMissing => ResourceManager.GetString("M_ZipLauncherMissing", resourceCulture);
+        public static string M_ZipMarkerMissing => ResourceManager.GetString("M_ZipMarkerMissing", resourceCulture);
+        public static string M_ZipMismatch => ResourceManager.GetString("M_ZipMismatch", resourceCulture);
+        public static string M_ZipOutsidePath => ResourceManager.GetString("M_ZipOutsidePath", resourceCulture);
+        public static string M_ZipSizeLimit => ResourceManager.GetString("M_ZipSizeLimit", resourceCulture);
     }
 }
+

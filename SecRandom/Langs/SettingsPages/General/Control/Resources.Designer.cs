@@ -673,5 +673,41 @@ namespace SecRandom.Langs.SettingsPages.General.Control {
         public static string C_Unlock => ResourceManager.GetString("C_Unlock", resourceCulture);
 
         public static string C_Cancel => ResourceManager.GetString("C_Cancel", resourceCulture);
+        public static string C_ClearClass => ResourceManager.GetString("C_ClearClass", resourceCulture);
+        public static string C_EnrollAccount => ResourceManager.GetString("C_EnrollAccount", resourceCulture);
+        public static string C_RefreshAccount => ResourceManager.GetString("C_RefreshAccount", resourceCulture);
+        public static string C_SignInAccount => ResourceManager.GetString("C_SignInAccount", resourceCulture);
+        public static string C_SwitchToAccount => ResourceManager.GetString("C_SwitchToAccount", resourceCulture);
+        public static string C_SwitchToPairCode => ResourceManager.GetString("C_SwitchToPairCode", resourceCulture);
+        public static string M_Account_AlreadyEnrolled => ResourceManager.GetString("M_Account_AlreadyEnrolled", resourceCulture);
+        public static string M_Account_DeviceConflict => ResourceManager.GetString("M_Account_DeviceConflict", resourceCulture);
+        public static string M_Account_Enrolled => ResourceManager.GetString("M_Account_Enrolled", resourceCulture);
+        public static string M_Account_Err_Code => ResourceManager.GetString("M_Account_Err_Code", resourceCulture);
+        public static string M_Account_Err_Generic => ResourceManager.GetString("M_Account_Err_Generic", resourceCulture);
+        public static string M_Account_Err_Network => ResourceManager.GetString("M_Account_Err_Network", resourceCulture);
+        public static string M_Account_Forbidden => ResourceManager.GetString("M_Account_Forbidden", resourceCulture);
+        public static string M_Account_NoSite => ResourceManager.GetString("M_Account_NoSite", resourceCulture);
+        public static string M_Account_NotSignedIn => ResourceManager.GetString("M_Account_NotSignedIn", resourceCulture);
+        public static string M_Account_RateLimited => ResourceManager.GetString("M_Account_RateLimited", resourceCulture);
+        public static string M_Enroll_Class_Cleared => ResourceManager.GetString("M_Enroll_Class_Cleared", resourceCulture);
+        public static string M_Enroll_Class_NeedBoth => ResourceManager.GetString("M_Enroll_Class_NeedBoth", resourceCulture);
+        public static string M_Enroll_Err_Unenroll => ResourceManager.GetString("M_Enroll_Err_Unenroll", resourceCulture);
+        public static string M_Enroll_Source_Account => ResourceManager.GetString("M_Enroll_Source_Account", resourceCulture);
+        public static string M_Enroll_Source_PairCode => ResourceManager.GetString("M_Enroll_Source_PairCode", resourceCulture);
+        public static string M_Enroll_Unenroll_LocalOnly => ResourceManager.GetString("M_Enroll_Unenroll_LocalOnly", resourceCulture);
+        public static string M_Enroll_Unenrolled => ResourceManager.GetString("M_Enroll_Unenrolled", resourceCulture);
+        public static string M_Enroll_UnknownAccount => ResourceManager.GetString("M_Enroll_UnknownAccount", resourceCulture);
+        public static string S_AccountClass => ResourceManager.GetString("S_AccountClass", resourceCulture);
+        public static string S_AccountClass_Optional => ResourceManager.GetString("S_AccountClass_Optional", resourceCulture);
+        public static string S_AccountCurrent => ResourceManager.GetString("S_AccountCurrent", resourceCulture);
+        public static string S_AccountEnrollment => ResourceManager.GetString("S_AccountEnrollment", resourceCulture);
+        public static string S_AccountEnrollment_D => ResourceManager.GetString("S_AccountEnrollment_D", resourceCulture);
+        public static string S_AccountGrade => ResourceManager.GetString("S_AccountGrade", resourceCulture);
+        public static string S_AccountNotSignedIn => ResourceManager.GetString("S_AccountNotSignedIn", resourceCulture);
+        public static string S_AccountSite => ResourceManager.GetString("S_AccountSite", resourceCulture);
+        public static string S_Enrollment_Class_ClearFirst => ResourceManager.GetString("S_Enrollment_Class_ClearFirst", resourceCulture);
+        public static string S_Enrollment_CurrentClass => ResourceManager.GetString("S_Enrollment_CurrentClass", resourceCulture);
+        public static string S_Enrollment_Source => ResourceManager.GetString("S_Enrollment_Source", resourceCulture);
     }
 }
+

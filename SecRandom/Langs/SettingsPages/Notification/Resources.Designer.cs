@@ -1668,5 +1668,336 @@ namespace SecRandom.Langs.SettingsPages.Notification {
             }
         }
         
+        public static string C_CountdownColors_Gradient {
+             get {
+                return ResourceManager.GetString("C_CountdownColors_Gradient", resourceCulture);
+             }
+        }
+        public static string C_CountdownColors_Preview {
+             get {
+                return ResourceManager.GetString("C_CountdownColors_Preview", resourceCulture);
+             }
+        }
+        public static string C_FloatingWindow_ClearImage {
+             get {
+                return ResourceManager.GetString("C_FloatingWindow_ClearImage", resourceCulture);
+             }
+        }
+        public static string C_FloatingWindow_ImportImage {
+             get {
+                return ResourceManager.GetString("C_FloatingWindow_ImportImage", resourceCulture);
+             }
+        }
+        public static string C_FloatingWindowPreview {
+             get {
+                return ResourceManager.GetString("C_FloatingWindowPreview", resourceCulture);
+             }
+        }
+        public static string C_TestNotification {
+             get {
+                return ResourceManager.GetString("C_TestNotification", resourceCulture);
+             }
+        }
+        public static string M_FloatingWindowImageImported {
+             get {
+                return ResourceManager.GetString("M_FloatingWindowImageImported", resourceCulture);
+             }
+        }
+        public static string M_FloatingWindowImageImportFailed {
+             get {
+                return ResourceManager.GetString("M_FloatingWindowImageImportFailed", resourceCulture);
+             }
+        }
+        public static string M_NotificationTestClass {
+             get {
+                return ResourceManager.GetString("M_NotificationTestClass", resourceCulture);
+             }
+        }
+        public static string M_NotificationTestPrize1 {
+             get {
+                return ResourceManager.GetString("M_NotificationTestPrize1", resourceCulture);
+             }
+        }
+        public static string M_NotificationTestPrize2 {
+             get {
+                return ResourceManager.GetString("M_NotificationTestPrize2", resourceCulture);
+             }
+        }
+        public static string M_NotificationTestStudent1 {
+             get {
+                return ResourceManager.GetString("M_NotificationTestStudent1", resourceCulture);
+             }
+        }
+        public static string M_NotificationTestStudent2 {
+             get {
+                return ResourceManager.GetString("M_NotificationTestStudent2", resourceCulture);
+             }
+        }
+        public static string M_NotificationTestUnavailable {
+             get {
+                return ResourceManager.GetString("M_NotificationTestUnavailable", resourceCulture);
+             }
+        }
+        public static string O_CountdownColorMode_Gradient {
+             get {
+                return ResourceManager.GetString("O_CountdownColorMode_Gradient", resourceCulture);
+             }
+        }
+        public static string O_CountdownColorMode_Solid {
+             get {
+                return ResourceManager.GetString("O_CountdownColorMode_Solid", resourceCulture);
+             }
+        }
+        public static string O_CountdownStyle_Edge {
+             get {
+                return ResourceManager.GetString("O_CountdownStyle_Edge", resourceCulture);
+             }
+        }
+        public static string O_CountdownStyle_Text {
+             get {
+                return ResourceManager.GetString("O_CountdownStyle_Text", resourceCulture);
+             }
+        }
+        public static string O_Monitor_Label {
+             get {
+                return ResourceManager.GetString("O_Monitor_Label", resourceCulture);
+             }
+        }
+        public static string O_Monitor_Primary {
+             get {
+                return ResourceManager.GetString("O_Monitor_Primary", resourceCulture);
+             }
+        }
+        public static string O_NotificationService_VeriRandom {
+             get {
+                return ResourceManager.GetString("O_NotificationService_VeriRandom", resourceCulture);
+             }
+        }
+        public static string Page_FloatingWindow {
+             get {
+                return ResourceManager.GetString("Page_FloatingWindow", resourceCulture);
+             }
+        }
+        public static string S_Common_NotificationServiceFailureFallback {
+             get {
+                return ResourceManager.GetString("S_Common_NotificationServiceFailureFallback", resourceCulture);
+             }
+        }
+        public static string S_Common_NotificationServiceFailureFallback_D {
+             get {
+                return ResourceManager.GetString("S_Common_NotificationServiceFailureFallback_D", resourceCulture);
+             }
+        }
+        public static string S_Common_OverridableSettings {
+             get {
+                return ResourceManager.GetString("S_Common_OverridableSettings", resourceCulture);
+             }
+        }
+        public static string S_Common_Test {
+             get {
+                return ResourceManager.GetString("S_Common_Test", resourceCulture);
+             }
+        }
+        public static string S_Common_Test_D {
+             get {
+                return ResourceManager.GetString("S_Common_Test_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_AdaptiveForeground {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_AdaptiveForeground", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_AdaptiveForeground_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_AdaptiveForeground_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_Appearance {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_Appearance", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundColor {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundColor", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundColor_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundColor_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundGradient {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundGradient", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundGradient_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundGradient_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundGradientAngle {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundGradientAngle", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundGradientAngle_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundGradientAngle_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundImage {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundImage", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundImage_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundImage_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundOpacity {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundOpacity", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundOpacity_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundOpacity_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundStyle {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundStyle", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_BackgroundStyle_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_BackgroundStyle_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_CountdownColorMode {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_CountdownColorMode", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_CountdownColorMode_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_CountdownColorMode_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_CountdownGradient {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_CountdownGradient", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_CountdownGradient_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_CountdownGradient_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_CountdownSolidColor {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_CountdownSolidColor", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_CountdownSolidColor_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_CountdownSolidColor_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_CountdownStyle {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_CountdownStyle", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_CountdownStyle_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_CountdownStyle_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_EnabledMonitor {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_EnabledMonitor", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_EnabledMonitor_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_EnabledMonitor_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_Offset {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_Offset", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_Offset_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_Offset_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_Playback {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_Playback", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_Preview {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_Preview", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_Preview_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_Preview_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_ThemeBackgroundOpacity {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_ThemeBackgroundOpacity", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_ThemeBackgroundOpacity_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_ThemeBackgroundOpacity_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_Transparency {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_Transparency", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_Transparency_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_Transparency_D", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_WindowPosition {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_WindowPosition", resourceCulture);
+             }
+        }
+        public static string S_FloatingWindow_WindowPosition_D {
+             get {
+                return ResourceManager.GetString("S_FloatingWindow_WindowPosition_D", resourceCulture);
+             }
+        }
+        public static string S_Fullscreen_ThemeBackgroundOpacity {
+             get {
+                return ResourceManager.GetString("S_Fullscreen_ThemeBackgroundOpacity", resourceCulture);
+             }
+        }
+        public static string S_Fullscreen_ThemeBackgroundOpacity_D {
+             get {
+                return ResourceManager.GetString("S_Fullscreen_ThemeBackgroundOpacity_D", resourceCulture);
+             }
+        }
     }
 }
+

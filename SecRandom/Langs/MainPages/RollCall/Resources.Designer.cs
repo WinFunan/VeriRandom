@@ -73,5 +73,9 @@ namespace SecRandom.Langs.MainPages.RollCall {
         public static string M_NumberCountSummary => ResourceManager.GetString("M_NumberCountSummary", resourceCulture);
         public static string M_NumberRangeStart => ResourceManager.GetString("M_NumberRangeStart", resourceCulture);
         public static string M_NumberRangeEnd => ResourceManager.GetString("M_NumberRangeEnd", resourceCulture);
+        public static string M_DrawAuthorizationDenied => ResourceManager.GetString("M_DrawAuthorizationDenied", resourceCulture);
+        public static string M_DrawLocked => ResourceManager.GetString("M_DrawLocked", resourceCulture);
+        public static string O_DrawGroups => ResourceManager.GetString("O_DrawGroups", resourceCulture);
     }
 }
+

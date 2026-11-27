@@ -879,5 +879,40 @@ namespace SecRandom.Langs.SettingsView {
         public static string C_TransferQuickQrImport => ResourceManager.GetString("C_TransferQuickQrImport", resourceCulture);
         public static string C_TransferOfflineQrImport => ResourceManager.GetString("C_TransferOfflineQrImport", resourceCulture);
         public static string C_TransferSessionCodeImport => ResourceManager.GetString("C_TransferSessionCodeImport", resourceCulture);
+        public static string C_CopySessionCode => ResourceManager.GetString("C_CopySessionCode", resourceCulture);
+        public static string C_TransferCameraOne => ResourceManager.GetString("C_TransferCameraOne", resourceCulture);
+        public static string C_TransferCameraTwo => ResourceManager.GetString("C_TransferCameraTwo", resourceCulture);
+        public static string C_TransferCopyAddress => ResourceManager.GetString("C_TransferCopyAddress", resourceCulture);
+        public static string C_TransferElapsed => ResourceManager.GetString("C_TransferElapsed", resourceCulture);
+        public static string C_TransferExportHint => ResourceManager.GetString("C_TransferExportHint", resourceCulture);
+        public static string C_TransferFrames => ResourceManager.GetString("C_TransferFrames", resourceCulture);
+        public static string C_TransferFramesDetail => ResourceManager.GetString("C_TransferFramesDetail", resourceCulture);
+        public static string C_TransferFramesPerSecond => ResourceManager.GetString("C_TransferFramesPerSecond", resourceCulture);
+        public static string C_TransferLocal => ResourceManager.GetString("C_TransferLocal", resourceCulture);
+        public static string C_TransferOfflineQrTitle => ResourceManager.GetString("C_TransferOfflineQrTitle", resourceCulture);
+        public static string C_TransferOpenCamera => ResourceManager.GetString("C_TransferOpenCamera", resourceCulture);
+        public static string C_TransferOpenMainWebsite => ResourceManager.GetString("C_TransferOpenMainWebsite", resourceCulture);
+        public static string C_TransferPortalHint => ResourceManager.GetString("C_TransferPortalHint", resourceCulture);
+        public static string C_TransferProgress => ResourceManager.GetString("C_TransferProgress", resourceCulture);
+        public static string C_TransferQuickQrTitle => ResourceManager.GetString("C_TransferQuickQrTitle", resourceCulture);
+        public static string C_TransferReceived => ResourceManager.GetString("C_TransferReceived", resourceCulture);
+        public static string C_TransferScanHint => ResourceManager.GetString("C_TransferScanHint", resourceCulture);
+        public static string C_TransferSession => ResourceManager.GetString("C_TransferSession", resourceCulture);
+        public static string C_TransferSessionCodeLabel => ResourceManager.GetString("C_TransferSessionCodeLabel", resourceCulture);
+        public static string C_TransferSessionCodeTitle => ResourceManager.GetString("C_TransferSessionCodeTitle", resourceCulture);
+        public static string C_TransferSize => ResourceManager.GetString("C_TransferSize", resourceCulture);
+        public static string C_TransferSpeed => ResourceManager.GetString("C_TransferSpeed", resourceCulture);
+        public static string C_TransferStatus => ResourceManager.GetString("C_TransferStatus", resourceCulture);
+        public static string C_TransferStatusCompleted => ResourceManager.GetString("C_TransferStatusCompleted", resourceCulture);
+        public static string C_TransferStatusFrames => ResourceManager.GetString("C_TransferStatusFrames", resourceCulture);
+        public static string C_TransferStatusReady => ResourceManager.GetString("C_TransferStatusReady", resourceCulture);
+        public static string C_TransferStatusReceiving => ResourceManager.GetString("C_TransferStatusReceiving", resourceCulture);
+        public static string C_TransferStatusReceivingQr => ResourceManager.GetString("C_TransferStatusReceivingQr", resourceCulture);
+        public static string C_TransferStatusSending => ResourceManager.GetString("C_TransferStatusSending", resourceCulture);
+        public static string C_TransferStatusWaitingForQr => ResourceManager.GetString("C_TransferStatusWaitingForQr", resourceCulture);
+        public static string C_TransferStopCamera => ResourceManager.GetString("C_TransferStopCamera", resourceCulture);
+        public static string M_TransferFailed => ResourceManager.GetString("M_TransferFailed", resourceCulture);
+        public static string M_TransferWrongContent => ResourceManager.GetString("M_TransferWrongContent", resourceCulture);
     }
 }
+

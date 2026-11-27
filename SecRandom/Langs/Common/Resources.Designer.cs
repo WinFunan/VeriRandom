@@ -534,5 +534,20 @@ namespace SecRandom.Langs.Common {
                 return ResourceManager.GetString("MultiInstance_Unreachable", resourceCulture);
             }
         }
+        public static string C_QuickPickExit {
+             get {
+                return ResourceManager.GetString("C_QuickPickExit", resourceCulture);
+             }
+        }
+        public static string M_DataRootUnavailableContent {
+             get {
+                return ResourceManager.GetString("M_DataRootUnavailableContent", resourceCulture);
+             }
+        }
+        public static string M_DataRootUnavailableTitle {
+             get {
+                return ResourceManager.GetString("M_DataRootUnavailableTitle", resourceCulture);
+             }
+        }
     }
 }
