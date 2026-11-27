@@ -1761,6 +1761,7 @@ public partial class App : Application
                     services.AddSingleton<ControlSettingsPatchHandler>();
                     services.AddSingleton<ControlRosterPushHandler>();
                     services.AddSingleton<ControlRosterReadHandler>();
+                    services.AddSingleton<ControlRosterListHandler>();
                     services.AddSingleton<ControlSettingsReadHandler>();
                     // 远程抽取：解析/闸门/回执在 ControlDrawTriggerHandler 里（可脱离界面单测），
                     // 真正动手的那一步在 ControlPageDrawExecutor 里（要回到 UI 线程）。
