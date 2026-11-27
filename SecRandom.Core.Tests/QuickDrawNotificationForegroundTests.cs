@@ -20,6 +20,8 @@ public sealed class QuickDrawNotificationForegroundTests : IDisposable
 
     public QuickDrawNotificationForegroundTests()
     {
+        // xUnit 会先构造同一理论的多个实例；先复位再配置，否则第二实例会撞上"根目录已使用"。
+        GetUtilsMethod("ResetDataRootForTests").Invoke(null, null);
         GetUtilsMethod("ConfigureDataRoot").Invoke(null, [_dataRoot]);
     }
 

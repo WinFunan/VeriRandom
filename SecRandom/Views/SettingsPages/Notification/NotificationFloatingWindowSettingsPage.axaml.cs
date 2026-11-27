@@ -559,7 +559,6 @@ public partial class NotificationFloatingWindowSettingsPage : UserControl, INoti
 }
 
 /// <summary>显示器下拉框的一项。<see cref="Value" /> 是持久化的显示器标识，空串表示跟随主显示器。</summary>
-public sealed record MonitorOption(string Value, string Label);
 
 /// <summary>倒计时样式下拉框的一项。<see cref="Value" /> 是持久化的 <see cref="NotificationCountdownStyle" />。</summary>
 public sealed record CountdownStyleOption(int Value, string Label);

@@ -189,8 +189,9 @@ public sealed class HistoryGroupScopeTests
 
         // 证明输入里的逐候选 historyCount 取自过滤后的 cache，所以它也是组范围的公开观测点。
         Assert.Equal(2, candidate.GetProperty("historyCount").GetInt32());
+        // 审计只保留"哪一天"，时钟时间被刻意去掉，所以按日期比较。
         Assert.Equal(
-            SecondGroupADraw,
+            SecondGroupADraw.Date,
             candidate.GetProperty("lastDrawnUtc").GetDateTime());
     }
 

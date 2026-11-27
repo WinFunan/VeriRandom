@@ -1,10 +1,12 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
+using FluentAvalonia.UI.Controls;
 using SecRandom.Core.Abstraction;
-using SecRandom.Core.Enums;
-using SecRandom.Core.Helpers.UI;
 using SecRandom.Core.Models.SubConfigs;
 using SecRandom.Core.Services.Config;
 using SecRandom.Services.Notification;
@@ -20,10 +22,16 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
     // different order, which is why it binds a mapped option object instead of SelectedIndex.
     public const int FullscreenNotificationServiceType = 3;
 
+    private static readonly TimeSpan FullscreenConfirmUnlockDelay = TimeSpan.FromSeconds(3);
+    private bool _fullscreenQuickDrawConfirmed;
+
     protected NotificationChannelSettingsPageBase()
     {
         ChannelSettings = SelectChannelSettings(ViewModel.Config.NotificationSettings);
         NotificationServiceOptions = BuildNotificationServiceOptions();
+        MonitorOptions = [new MonitorOption("", Text("Not specified", "O_Monitor_Unspecified"))];
+        if (!string.IsNullOrWhiteSpace(ChannelSettings.EnabledMonitor))
+            MonitorOptions.Add(new MonitorOption(ChannelSettings.EnabledMonitor, ChannelSettings.EnabledMonitor));
         DataContext = this;
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
@@ -31,6 +39,18 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
 
     public ViewModelBase ViewModel { get; } = IAppHost.GetService<ViewModelBase>();
     public NotificationChannelSettings ChannelSettings { get; }
+    public ObservableCollection<MonitorOption> MonitorOptions { get; }
+    public MonitorOption? SelectedMonitor
+    {
+        get => MonitorOptions.FirstOrDefault(option => option.Value == ChannelSettings.EnabledMonitor);
+        set
+        {
+            if (value is null || value.Value == ChannelSettings.EnabledMonitor)
+                return;
+
+            ChannelSettings.EnabledMonitor = value.Value;
+        }
+    }
     public IReadOnlyList<NotificationServiceOption> NotificationServiceOptions { get; private set; }
     public NotificationServiceOption SelectedNotificationServiceOption
     {
@@ -40,6 +60,14 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
         {
             if (value is null || value.Value == ChannelSettings.NotificationServiceType)
                 return;
+
+            if (value.Value == FullscreenNotificationServiceType
+                && NeedsFullscreenQuickDrawConfirmation
+                && !_fullscreenQuickDrawConfirmed)
+            {
+                _ = ConfirmFullscreenQuickDrawAsync();
+                return;
+            }
 
             ApplyNotificationServiceType(value.Value);
         }
@@ -51,6 +79,18 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
     {
         add => NotifyPropertyChanged += value;
         remove => NotifyPropertyChanged -= value;
+    }
+    public bool OverrideNotificationWindowSettings
+    {
+        get => OverrideSettings?.OverrideNotificationWindowSettings ?? true;
+        set
+        {
+            if (OverrideSettings is null || OverrideSettings.OverrideNotificationWindowSettings == value)
+                return;
+
+            OverrideSettings.OverrideNotificationWindowSettings = value;
+            NotifyPropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(OverrideNotificationWindowSettings)));
+        }
     }
     public bool OverrideServiceSettings
     {
@@ -65,12 +105,21 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
         }
     }
     public virtual string BasicSettingsTitle => Text(nameof(BasicSettingsTitle), "S_Common_BasicSettings");
+    public virtual string NotificationWindowSettingsTitle => Text(nameof(NotificationWindowSettingsTitle), "S_Common_NotificationWindowSettings");
     public virtual string OverridableSettingsTitle => Text(nameof(OverridableSettingsTitle), "S_Common_OverridableSettings");
     public virtual string OverrideTitle => Text(nameof(OverrideTitle), "C_EnableOverride");
     public abstract string EnabledTitle { get; }
     public abstract string EnabledDescription { get; }
     public virtual string AnimationTitle => Text(nameof(AnimationTitle), "S_Default_Animation");
     public virtual string AnimationDescription => Text(nameof(AnimationDescription), "S_Default_Animation_D");
+    public virtual string WindowPositionTitle => Text(nameof(WindowPositionTitle), "S_Default_WindowPosition");
+    public virtual string WindowPositionDescription => Text(nameof(WindowPositionDescription), "S_Default_WindowPosition_D");
+    public virtual string EnabledMonitorTitle => Text(nameof(EnabledMonitorTitle), "S_Common_EnabledMonitor");
+    public virtual string EnabledMonitorDescription => Text(nameof(EnabledMonitorDescription), "S_Common_EnabledMonitor_D");
+    public virtual string OffsetTitle => Text(nameof(OffsetTitle), "S_Default_Offset");
+    public virtual string OffsetDescription => Text(nameof(OffsetDescription), "S_Default_Offset_D");
+    public virtual string TransparencyTitle => Text(nameof(TransparencyTitle), "S_Default_Transparency");
+    public virtual string TransparencyDescription => Text(nameof(TransparencyDescription), "S_Default_Transparency_D");
     public virtual string NotificationServiceTitle => Text(nameof(NotificationServiceTitle), "S_Common_NotificationService");
     public virtual string NotificationServiceTypeTitle => Text(nameof(NotificationServiceTypeTitle), "S_Common_NotificationServiceType");
     public virtual string NotificationServiceTypeDescription => Text(nameof(NotificationServiceTypeDescription), "S_Common_NotificationServiceType_D");
@@ -88,9 +137,6 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
     public virtual string UseMainWindowWhenExceedThresholdDescription => Text(nameof(UseMainWindowWhenExceedThresholdDescription), "S_Default_UseMainWindowWhenExceedThreshold_D");
     public virtual string MainWindowDisplayThresholdTitle => Text(nameof(MainWindowDisplayThresholdTitle), "S_Default_MainWindowDisplayThreshold");
     public virtual string MainWindowDisplayThresholdDescription => Text(nameof(MainWindowDisplayThresholdDescription), "S_Default_MainWindowDisplayThreshold_D");
-    public virtual string TestTitle => Text("Test notification", "S_Common_Test");
-    public virtual string TestDescription => Text("Show a sample result using this notification channel", "S_Common_Test_D");
-    public virtual string TestButtonText => Text("Show test", "C_TestNotification");
 
     private MainConfigHandler ConfigHandler { get; } = IAppHost.GetService<MainConfigHandler>();
 
@@ -101,13 +147,31 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
         // Display order is built-in / fullscreen / ClassIsland / both while the persisted values stay 0/3/1/2.
         return
         [
-            new NotificationServiceOption(0, Text("SecRandom (floating)", "O_NotificationService_SecRandom")),
+            new NotificationServiceOption(0, Text("SecRandom (built-in)", "O_NotificationService_SecRandom")),
             new NotificationServiceOption(
                 FullscreenNotificationServiceType,
                 Text("Fullscreen", "O_NotificationService_Fullscreen")),
             new NotificationServiceOption(1, Text("ClassIsland", "O_NotificationService_ClassIsland")),
             new NotificationServiceOption(2, Text("Use both", "O_NotificationService_Both"))
         ];
+    }
+
+    /// <summary>
+    /// A fullscreen result window animates through its own stage, so switching the channel to fullscreen while it
+    /// applies to quick draw makes that draw visibly slower. The confirmation is deliberately not persisted: it
+    /// only guards the switch inside this page instance.
+    /// </summary>
+    private bool NeedsFullscreenQuickDrawConfirmation
+    {
+        get
+        {
+            var notificationSettings = ViewModel.Config.NotificationSettings;
+            if (ReferenceEquals(ChannelSettings, notificationSettings.QuickDraw))
+                return OverrideSettings?.OverrideServiceSettings ?? true;
+
+            return ReferenceEquals(ChannelSettings, notificationSettings.Default)
+                   && !notificationSettings.QuickDraw.OverrideServiceSettings;
+        }
     }
 
     private void ApplyNotificationServiceType(int value)
@@ -117,6 +181,59 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
 
         // The base page's PropertyChanged handler persists the config, so a single write is all that is needed here.
         ChannelSettings.NotificationServiceType = value;
+        NotifyPropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedNotificationServiceOption)));
+    }
+
+    private async Task ConfirmFullscreenQuickDrawAsync()
+    {
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel is null)
+        {
+            ApplyNotificationServiceType(FullscreenNotificationServiceType);
+            return;
+        }
+
+        var dialog = new FAContentDialog
+        {
+            Title = Text("Switch to fullscreen notification", "M_FullscreenQuickDrawConfirmTitle"),
+            Content = Text(
+                "Fullscreen animation is slower than the floating window, quick draw will be noticeably slower",
+                "M_FullscreenQuickDrawConfirmContent"),
+            PrimaryButtonText = Text("Use fullscreen anyway", "C_FullscreenQuickDrawConfirm"),
+            CloseButtonText = Text("Cancel", "C_Cancel"),
+            DefaultButton = FAContentDialogButton.Close,
+            IsPrimaryButtonEnabled = false
+        };
+
+        var unlockTimer = new DispatcherTimer { Interval = FullscreenConfirmUnlockDelay };
+        unlockTimer.Tick += (_, _) =>
+        {
+            unlockTimer.Stop();
+            dialog.IsPrimaryButtonEnabled = true;
+        };
+        unlockTimer.Start();
+
+        FAContentDialogResult result;
+        try
+        {
+            result = await dialog.ShowAsync(topLevel);
+        }
+        catch (Exception)
+        {
+            unlockTimer.Stop();
+            NotifyPropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedNotificationServiceOption)));
+            return;
+        }
+
+        unlockTimer.Stop();
+        if (result == FAContentDialogResult.Primary)
+        {
+            _fullscreenQuickDrawConfirmed = true;
+            ApplyNotificationServiceType(FullscreenNotificationServiceType);
+            return;
+        }
+
+        // Cancelling rolls the dropdown back to the persisted value.
         NotifyPropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedNotificationServiceOption)));
     }
 
@@ -143,6 +260,36 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
             NotifyPropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(NotificationServiceOptions)));
             NotifyPropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedNotificationServiceOption)));
         }
+
+        var selectedMonitor = ChannelSettings.EnabledMonitor;
+        var topLevel = TopLevel.GetTopLevel(this);
+        if (topLevel?.Screens is not null)
+        {
+            var nativeNames = WindowsMonitorNameProvider.GetNames();
+            for (var index = 0; index < topLevel.Screens.All.Count; index++)
+            {
+                var screen = topLevel.Screens.All[index];
+                nativeNames.TryGetValue(screen.Bounds.Position, out var nativeName);
+                var displayName = string.IsNullOrWhiteSpace(screen.DisplayName) ? nativeName : screen.DisplayName;
+                var identifier = NotificationMonitorIdentifier.Get(displayName, screen.Bounds);
+                if (MonitorOptions.All(option => option.Value != identifier))
+                {
+                    var label = NotificationMonitorIdentifier.GetLabel(
+                        displayName,
+                        screen.Bounds,
+                        screen.IsPrimary,
+                        index,
+                        Text("{0}: {1}x{2} @ {3},{4}{5}", "O_Monitor_Label"),
+                        Text("（主显示器）", "O_Monitor_Primary"));
+                    MonitorOptions.Add(new MonitorOption(identifier, label));
+                }
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(selectedMonitor)
+            && MonitorOptions.All(option => option.Value != selectedMonitor))
+            MonitorOptions.Add(new MonitorOption(selectedMonitor, selectedMonitor));
+
     }
 
     private void SettingsOnPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -151,6 +298,8 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
             or nameof(NotificationChannelSettings.Animation))
             OverrideSettings?.OverrideBasicSettings = true;
 
+        if (e.PropertyName == nameof(NotificationChannelSettings.EnabledMonitor))
+            NotifyPropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedMonitor)));
         if (e.PropertyName == nameof(NotificationChannelSettings.NotificationServiceType))
         {
             NotifyPropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(UsesExternalNotificationServiceOnly)));
@@ -158,37 +307,8 @@ public abstract class NotificationChannelSettingsPageBase : UserControl, INotify
         }
         ConfigHandler.Save();
     }
-
-    internal async void HandleTestNotificationAsync(object? sender, RoutedEventArgs e)
-    {
-        try
-        {
-            var notificationService = IAppHost.GetService<NotificationService>();
-            var settings = ViewModel.Config.NotificationSettings;
-            if (ReferenceEquals(ChannelSettings, settings.Default))
-            {
-                var shownDefault = await notificationService.ShowTestNotificationAsync(
-                    NotificationSettingsType.QuickDraw,
-                    ChannelSettings);
-                if (!shownDefault)
-                    this.ShowWarningToast(Text("This notification channel is not available", "M_NotificationTestUnavailable"));
-                return;
-            }
-
-            var type = ReferenceEquals(ChannelSettings, settings.RollCall)
-                ? NotificationSettingsType.RollCall
-                : ReferenceEquals(ChannelSettings, settings.Lottery)
-                    ? NotificationSettingsType.Lottery
-                    : NotificationSettingsType.QuickDraw;
-            var shown = await notificationService.ShowTestNotificationAsync(type);
-            if (!shown)
-                this.ShowWarningToast(Text("This notification channel is not available", "M_NotificationTestUnavailable"));
-        }
-        catch (Exception ex)
-        {
-            this.ShowErrorToast(Text("The notification test is not available", "M_NotificationTestUnavailable"), ex);
-        }
-    }
 }
+
+public sealed record MonitorOption(string Value, string Label);
 
 public sealed record NotificationServiceOption(int Value, string Label);

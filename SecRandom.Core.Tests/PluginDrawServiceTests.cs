@@ -2,6 +2,7 @@ using System.Reflection;
 using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using SecRandom.Core.Abstraction.Services;
 using SecRandom.Core.Enums;
 using SecRandom.Core.Enums.Configs;
@@ -211,9 +212,22 @@ public sealed class PluginDrawServiceTests : IDisposable
         // The beacon toggle is off by default, so the stub is never called; it only satisfies the
         // coordinator's constructor dependency.
         services.AddSingleton<INistBeaconClient>(_ => new StubBeaconClient());
+        // 上游把信标来源换成 ExternalEntropySourceClient 后，BeaconEntropyProvider 多了一个构造依赖；
+        // 测试里从不开启信标，所以只要能把对象构造出来即可。
+        services.AddSingleton<IHttpClientFactory, StubHttpClientFactory>();
+        services.AddSingleton(_ => new RandomOrgCredentialStore(NullLogger<RandomOrgCredentialStore>.Instance));
+        services.AddSingleton(_ => new RandomOrgApiClient(
+            new StubHttpClientFactory(),
+            NullLogger<RandomOrgApiClient>.Instance));
+        services.AddSingleton(_ => new ExternalEntropySourceClient(
+            new StubBeaconClient(),
+            new RandomOrgCredentialStore(NullLogger<RandomOrgCredentialStore>.Instance),
+            new RandomOrgApiClient(new StubHttpClientFactory(), NullLogger<RandomOrgApiClient>.Instance),
+            new StubHttpClientFactory(),
+            NullLogger<ExternalEntropySourceClient>.Instance));
         services.AddSingleton<BeaconEntropyProvider>();
         services.AddSingleton<VerificationDrawCoordinator>();
-        return services.BuildServiceProvider();
+        return TestProfiles.Ensure(services.BuildServiceProvider());
     }
 
     private static void ConfigureDataRootForTests(string dataRoot)
@@ -245,8 +259,12 @@ public sealed class PluginDrawServiceTests : IDisposable
         }
     }
 
-    private sealed class StubBeaconClient : INistBeaconClient
+    private sealed class StubHttpClientFactory : IHttpClientFactory
     {
+        public HttpClient CreateClient(string name) => new();
+    }
+
+    private sealed class StubBeaconClient : INistBeaconClient    {
         public Task<SecRandom.Core.Models.Verification.BeaconPulse> GetLatestPulseAsync(Uri endpoint,
             CancellationToken cancellationToken)
             => Task.FromException<SecRandom.Core.Models.Verification.BeaconPulse>(

@@ -263,7 +263,7 @@ public sealed class HistoryGroupCommitTests : IDisposable
         var services = new ServiceCollection();
         services.AddLogging(builder => builder.SetMinimumLevel(LogLevel.None));
         services.AddCoreRuntimeServices();
-        return services.BuildServiceProvider();
+        return TestProfiles.Ensure(services.BuildServiceProvider());
     }
 
     private static void ConfigureDataRootForTests(string dataRoot)

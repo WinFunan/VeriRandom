@@ -25,7 +25,7 @@ public sealed class DrawResultRowMarkupTests
     [InlineData("SecRandom/Views/MainPages/LotteryResultPresenter.axaml",
         "<StackPanel Spacing=\"6\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\">", 2)]
     [InlineData("SecRandom/Views/MainPages/QuickDrawPage.axaml",
-        "<StackPanel Spacing=\"4\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\">", 1)]
+        "<StackPanel Spacing=\"4\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\">", 2)]
     public void 结果行的文字列相对图片垂直居中(string relativePath, string expected, int occurrences)
     {
         var markup = File.ReadAllText(GetRepositoryPath(relativePath));

@@ -29,6 +29,12 @@ public partial class FullscreenNotificationSettings : ObservableObject
     /// <summary>结果字体大小的上限（像素）。</summary>
     public const int MaxResultFontSize = 240;
 
+    /// <summary>背景模糊半径的下限。</summary>
+    public const int MinBackgroundBlurRadius = 0;
+
+    /// <summary>背景模糊半径的上限。</summary>
+    public const int MaxBackgroundBlurRadius = 64;
+
     /// <summary>结果字体默认大小（像素）。</summary>
     public const int DefaultResultFontSize = 96;
 
@@ -131,6 +137,9 @@ public partial class FullscreenNotificationSettings : ObservableObject
     /// <summary>结果字体大小（像素）。多结果时按可用空间向下收缩，不会被这个值撑破版面。</summary>
     [ObservableProperty] private int _resultFontSize = DefaultResultFontSize;
 
+    /// <summary>背景模糊半径（0..64，0 表示不模糊）。</summary>
+    [ObservableProperty] private int _backgroundBlurRadius = 12;
+
     /// <summary>是否显示剩余人数。</summary>
     [ObservableProperty] private bool _showRemainingCount = true;
 
@@ -151,6 +160,9 @@ public partial class FullscreenNotificationSettings : ObservableObject
         MaxTypewriterCharactersPerSecond);
 
     /// <summary>实际生效的背景层不透明度（0..100）。</summary>
+    public int EffectiveBackgroundBlurRadius =>
+        Math.Clamp(BackgroundBlurRadius, MinBackgroundBlurRadius, MaxBackgroundBlurRadius);
+
     public int EffectiveBackgroundOpacity => Math.Clamp(BackgroundOpacity, 0, 100);
 
     /// <summary>实际生效的渐变角度（0..360）。</summary>
@@ -177,6 +189,10 @@ public partial class FullscreenNotificationSettings : ObservableObject
         BackgroundOpacity = Math.Clamp(BackgroundOpacity, 0, 100);
         ThemeBackgroundOpacity = Math.Clamp(ThemeBackgroundOpacity, 0, 100);
         BackgroundImage = BackgroundImage?.Trim() ?? string.Empty;
+        BackgroundBlurRadius = Math.Clamp(
+            BackgroundBlurRadius,
+            MinBackgroundBlurRadius,
+            MaxBackgroundBlurRadius);
 
         // 字号也在这里夹回区间：settings.json 被手改过时，页面和窗口都不该拿到越界值。
         ResultFontSize = Math.Clamp(ResultFontSize, MinResultFontSize, MaxResultFontSize);
