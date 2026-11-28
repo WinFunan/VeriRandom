@@ -29,6 +29,7 @@ public sealed class WitnessLiveTests
         if (Environment.GetEnvironmentVariable("VERIRANDOM_WITNESS_LIVE") != "1")
             Assert.Skip("Set VERIRANDOM_WITNESS_LIVE=1 to run the live witness smoke test.");
 
+        var cancellationToken = TestContext.Current.CancellationToken;
         var clientId = Guid.NewGuid().ToString("D");
         var proof = CreateProof();
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
@@ -40,8 +41,8 @@ public sealed class WitnessLiveTests
             Content = JsonContent.Create(proof, options: JsonOptions)
         };
         attestRequest.Headers.Add("X-SecRandom-Client-Id", clientId);
-        using var attestResponse = await http.SendAsync(attestRequest, TestContext.Current.CancellationToken);
-        var attestBody = await attestResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        using var attestResponse = await http.SendAsync(attestRequest, cancellationToken);
+        var attestBody = await attestResponse.Content.ReadAsStringAsync(cancellationToken);
         Assert.True(attestResponse.IsSuccessStatusCode,
             $"witness returned {(int)attestResponse.StatusCode}: {attestBody}");
 
@@ -62,8 +63,8 @@ public sealed class WitnessLiveTests
             Content = JsonContent.Create(own, options: JsonOptions)
         };
         ownRequest.Headers.Add("X-SecRandom-Client-Id", clientId);
-        using var ownResponse = await http.SendAsync(ownRequest, TestContext.Current.CancellationToken);
-        var ownBody = await ownResponse.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+        using var ownResponse = await http.SendAsync(ownRequest, cancellationToken);
+        var ownBody = await ownResponse.Content.ReadAsStringAsync(cancellationToken);
         Assert.True(ownResponse.IsSuccessStatusCode, $"witness returned {(int)ownResponse.StatusCode}: {ownBody}");
 
         var ownEnvelope = JsonSerializer.Deserialize<WitnessAttestationResponse>(ownBody, JsonOptions)
@@ -72,6 +73,66 @@ public sealed class WitnessLiveTests
         Assert.Equal(own.ProofId, ownReceipt.ProofId);
         Assert.Equal("server-own-anchor", ownReceipt.Role);
         Assert.Equal(WitnessClient.TrustedReceiptKeys[0].KeyId, ownEnvelope.KeyId);
+
+        // The service advertises the key this build ships. A silent key rotation would make every new
+        // receipt unverifiable, so the smoke test compares the published material with the constant.
+        var (keysStatus, keysBody) = await GetWithRetryAsync(http, "v1/keys", cancellationToken);
+        Assert.Equal(200, keysStatus);
+        using var keysDocument = JsonDocument.Parse(keysBody);
+        Assert.Equal(WitnessClient.TrustedReceiptKeys[0].KeyId, keysDocument.RootElement.GetProperty("keyId").GetString());
+        Assert.Equal(
+            WitnessClient.TrustedReceiptKeys[0].PublicKey,
+            keysDocument.RootElement.GetProperty("publicKey").GetString());
+
+        // Both chains must be recorded for this client: the Up head is what a later "behind" report is
+        // compared against, and the Own head is what the reference-node anchor advanced.
+        var (chainsStatus, chainsBody) =
+            await GetWithRetryAsync(http, $"v1/chains/{clientId}", cancellationToken);
+        Assert.Equal(200, chainsStatus);
+        using var chainsDocument = JsonDocument.Parse(chainsBody);
+        var chainRoot = chainsDocument.RootElement;
+        Assert.Equal(clientId, chainRoot.GetProperty("clientId").GetString());
+        var upHead = chainRoot.GetProperty("up");
+        var ownHead = chainRoot.GetProperty("own");
+        Assert.True(upHead.GetProperty("headIndex").GetInt64() >= 1);
+        Assert.Equal(proof.Chain!.SelfHash, upHead.GetProperty("headHash").GetString());
+        Assert.True(ownHead.GetProperty("headIndex").GetInt64() >= 1);
+        Assert.Equal(own.Chain.SelfHash, ownHead.GetProperty("headHash").GetString());
+    }
+
+    /// <summary>
+    ///     Reads a GET endpoint, retrying briefly. A local HTTP proxy in front of the service occasionally
+    ///     answers a keep-alive request with a stale IIS 403 for a path that works on the next connection, so
+    ///     a single flake must not turn the smoke test red; a persistent failure still fails the assertion.
+    /// </summary>
+    private static async Task<(int StatusCode, string Body)> GetWithRetryAsync(
+        HttpClient http,
+        string relativePath,
+        CancellationToken cancellationToken)
+    {
+        var statusCode = 0;
+        var body = string.Empty;
+        for (var attempt = 1; attempt <= 3; attempt++)
+        {
+            try
+            {
+                using var response = await http.GetAsync(
+                    new Uri(new Uri(WitnessClient.WitnessServiceUrl), relativePath), cancellationToken);
+                statusCode = (int)response.StatusCode;
+                body = await response.Content.ReadAsStringAsync(cancellationToken);
+                if (response.IsSuccessStatusCode)
+                    return (statusCode, body);
+            }
+            catch (HttpRequestException) when (attempt < 3)
+            {
+                // A transient connection failure is retried; the last attempt is allowed to surface.
+            }
+
+            if (attempt < 3)
+                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+        }
+
+        return (statusCode, body);
     }
 
     /// <summary>

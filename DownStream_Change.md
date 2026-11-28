@@ -2540,7 +2540,7 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 | `SecRandom.Shared/Models/Verification/OwnProof.cs` | 参考节点新增可空 `witnessToken`（`WitnessToken`）：见证服务锚定该节点后写回，未锚定时保持 `null` |
 | `SecRandom/Services/Consent/SectlTrafficPolicy.cs` | 新增 `IsAttestationUploadSelected`（只看用户是否选择上传普通证明）；普通重放存证改用它，因此**不再**被 SECTL 出境开关或跨境须知截断；正式公证仍走 `SectlTrafficPolicy` |
 | `SecRandom/Services/Verification/DrawProofAttestationService.cs` | `IsEnabled` 改用 `IsAttestationUploadSelected`；Up 证明回执取得后（或队列项已有回执时）调用 `AttestOwnProofAsync`，把 `*.ownproof.json` 锚定到见证服务并写回 `witnessToken`；失败时抛给队列退避重试，只补做这一步，不回退已取得的 Up 回执 |
-| `SecRandom.Core.Tests/WitnessLiveTests.cs`（新增） | 仅在 `VERIRANDOM_WITNESS_LIVE=1` 时运行的真实服务冒烟测试：用内核生成一份可重放的 `DrawProof`（带链）POST 到 witness，校验回执绑定与 `chain.status = genesis`，再提交对应参考节点并校验 `server-own-anchor` |
+| `SecRandom.Core.Tests/WitnessLiveTests.cs`（新增） | 仅在 `VERIRANDOM_WITNESS_LIVE=1` 时运行的真实服务冒烟测试：用内核生成一份可重放的 `DrawProof`（带链）POST 到 witness，校验回执绑定与 `chain.status = genesis`，再提交对应参考节点并校验 `server-own-anchor`；随后读取 `/v1/keys` 比对 `keyId`/公钥常量，并读 `/v1/chains/{clientId}` 校验 Up / Own 两个链头哈希与本次提交一致（GET 带三次短重试：本机代理偶尔对复用连接上的 `v1/chains/...` 返回一次陈旧 IIS 403，持续失败仍会让测试失败） |
 | `SecRandom.Core.Tests/WitnessReceiptKeySelectionTests.cs`（新增） | 回执密钥环规则：命名已发布密钥时只允许该密钥；无 `keyId` 或未知 `keyId` 时回退到全部受信密钥（旧公证回执仍可验）；并钉住 witness 常量 |
 | `SecRandom/Langs/SettingsPages/General/Verification/Resources*.resx` | `M_ModeConfirmLocal`、`S_AttestationUpload_D`、`C_ProofTrust_Server` 三语改为“本分支自建的见证服务（witness.yeyixiao.com）”；删除“未同意跨境须知时不可用”的过期描述（该项已不受跨境须知约束） |
 | `SecRandom/Langs/FirstRunOobe/Resources*.resx` | `VerificationNotice`、`C_AttestationBody` 三语改为见证服务；`C_CrossBorderBody` 三语把“抽取证明提交与服务端重放验证”从 SECTL 跨境功能清单中移除（正式公证仍在清单内） |
@@ -2559,5 +2559,5 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 
 - `SecRandom.Desktop` 与 `SecRandom.Core.Tests` 构建 0 错误。
 - `WitnessReceiptKeySelectionTests` 4/4 通过。
-- `WitnessLiveTests` 在 `VERIRANDOM_WITNESS_LIVE=1` 下对真实服务通过：普通证明被接受为 `genesis` 链头，参考节点被接受为 `server-own-anchor`，回执字段与本地证明一致。
+- `WitnessLiveTests` 在 `VERIRANDOM_WITNESS_LIVE=1` 下对真实服务通过：普通证明被接受为 `genesis` 链头，参考节点被接受为 `server-own-anchor`，回执字段与本地证明一致，`/v1/keys` 与内置公钥一致，`/v1/chains/{clientId}` 返回的两条链头哈希与本次提交相同（连续 3 次运行均通过）。
 - 本机 Windows CNG 无法导入 P-256 SPKI（仓库既有 “EC unavailable” 基线），因此冒烟测试在本机退化为“读取回执载荷但不验签”；在 CNG 正常的机器上仍走 `VerifyToken` 完整验签路径。
