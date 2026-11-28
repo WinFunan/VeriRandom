@@ -27,9 +27,9 @@ public sealed record PluginMarketInstallPlan(
 
 /// <summary>
 ///     Client for the signed SecRandom plugin market. The index is Ed25519-signed as a whole (including
-///     each entry's SHA-256), downloaded directly from GitHub (the fork's own file proxy only covers
-///     WinFunan/VeriRandom), then every package is SHA-256-verified before it is staged.
-///     Dependencies are resolved in topological order.
+///     each entry's SHA-256). Downloads go through this fork's file proxy first (it forwards the plugin index
+///     repository and plugin release assets) and fall back to GitHub; every package is SHA-256-verified before
+///     it is staged. Dependencies are resolved in topological order.
 /// </summary>
 public sealed class PluginMarketService(
     ILogger<PluginMarketService> logger,
@@ -204,15 +204,77 @@ public sealed class PluginMarketService(
 
     private async Task<byte[]> DownloadAsync(string resource, int maxBytes, CancellationToken cancellationToken)
     {
-        var uri = resource.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
-            || resource.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+        var direct = ResolveGitHubUri(resource);
+
+        // 自建文件代理已放行插件索引仓库与各插件仓库的发布资产，因此先走代理、失败再回退 GitHub。
+        // 代理不属于 SECTL 的服务，联网总开关（SectlTrafficPolicy）不约束这条通道；索引的 Ed25519
+        // 签名与每个包的 SHA-256 仍是真正的信任边界，代理只改变传输路径。
+        var proxy = TryGetProxyUri(direct);
+        if (proxy is not null)
+        {
+            try
+            {
+                return await SecRandom.Services.Updates.BoundedContentReader
+                    .GetAsync(httpClient, proxy, maxBytes, cancellationToken).ConfigureAwait(false);
+            }
+            catch (HttpRequestException)
+            {
+                // 代理不可用、仓库未放行或资产缺失：直连 GitHub 才是权威来源。
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                // 单次请求超时：留给直连 GitHub 一次机会。
+            }
+        }
+
+        return await SecRandom.Services.Updates.BoundedContentReader
+            .GetAsync(httpClient, direct, maxBytes, cancellationToken).ConfigureAwait(false);
+    }
+
+    private static Uri ResolveGitHubUri(string resource) =>
+        resource.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+        || resource.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
             ? new Uri(resource)
             : new Uri($"https://github.com/{resource}");
 
-        // 插件市场索引与插件包位于各自独立的 GitHub 仓库，本分支自建的
-        // VeriRandom 文件代理只覆盖 WinFunan/VeriRandom，因此这里直连 GitHub。
-        // 它不属于 SECTL 的服务，联网总开关（SectlTrafficPolicy）不约束这条通道。
-        return await SecRandom.Services.Updates.BoundedContentReader.GetAsync(httpClient, uri, maxBytes, cancellationToken).ConfigureAwait(false);
+    /// <summary>
+    ///     把 GitHub 下载地址映射到自建文件代理。只映射 GitHub 的下载形态：
+    ///     <c>github.com/&lt;owner&gt;/&lt;repo&gt;/releases/download/...</c> 原样作为路径，
+    ///     <c>raw.githubusercontent.com/&lt;owner&gt;/&lt;repo&gt;/&lt;ref&gt;/&lt;path&gt;</c> 改写为
+    ///     <c>&lt;owner&gt;/&lt;repo&gt;/raw/&lt;ref&gt;/&lt;path&gt;</c>；其它主机保持直连。
+    /// </summary>
+    internal static Uri? TryGetProxyUri(Uri source)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+
+        if (string.IsNullOrWhiteSpace(GlobalConstants.GitHubFileProxyBaseUrl))
+            return null;
+
+        var proxyBase = new Uri(GlobalConstants.GitHubFileProxyBaseUrl.TrimEnd('/') + "/");
+        if (string.Equals(source.Host, proxyBase.Host, StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        string relative;
+        if (string.Equals(source.Host, "github.com", StringComparison.OrdinalIgnoreCase))
+        {
+            relative = source.AbsolutePath.TrimStart('/');
+        }
+        else if (string.Equals(source.Host, "raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase))
+        {
+            var segments = source.AbsolutePath.TrimStart('/').Split('/', 4);
+            if (segments.Length < 4)
+                return null;
+            relative = $"{segments[0]}/{segments[1]}/raw/{segments[2]}/{segments[3]}";
+        }
+        else
+        {
+            return null;
+        }
+
+        if (relative.Length == 0 || !relative.Contains('/'))
+            return null;
+
+        return new Uri(proxyBase, relative + source.Query);
     }
 
     private async Task<string> DownloadPackageAsync(PluginCatalogEntry entry, CancellationToken cancellationToken)

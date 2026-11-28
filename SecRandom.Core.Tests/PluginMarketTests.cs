@@ -197,6 +197,44 @@ public sealed class PluginMarketTests
         Assert.True(verifier.VerifySignature(signature));
     }
 
+    [Fact]
+    public void ProxyMapsGitHubReleaseAssets()
+    {
+        var uri = PluginMarketService.TryGetProxyUri(new Uri(
+            "https://github.com/SECTL/SecRandom-PluginIndex/releases/download/generated/index.json"));
+
+        Assert.NotNull(uri);
+        Assert.Equal("vr-ghproxy.yeyixiao.net", uri!.Host);
+        Assert.Equal("/SECTL/SecRandom-PluginIndex/releases/download/generated/index.json", uri.AbsolutePath);
+    }
+
+    [Fact]
+    public void ProxyMapsRawGitHubContent()
+    {
+        var uri = PluginMarketService.TryGetProxyUri(new Uri(
+            "https://raw.githubusercontent.com/lzy98276/SecRandom-Blue-Archive-Plugins/main/BlueArchiveFlip/icon.png"));
+
+        Assert.NotNull(uri);
+        Assert.Equal(
+            "/lzy98276/SecRandom-Blue-Archive-Plugins/raw/main/BlueArchiveFlip/icon.png", uri!.AbsolutePath);
+    }
+
+    [Fact]
+    public void NonGitHubHostsAreNotProxied()
+    {
+        Assert.Null(PluginMarketService.TryGetProxyUri(new Uri("https://example.com/plugin.srpx")));
+    }
+
+    [Fact]
+    public void AnAlreadyProxiedUrlIsNotProxiedAgain()
+    {
+        var proxy = new Uri(
+            SecRandom.Core.GlobalConstants.GitHubFileProxyBaseUrl.TrimEnd('/') +
+            "/SECTL/SecRandom-PluginIndex/releases/download/generated/index.json");
+
+        Assert.Null(PluginMarketService.TryGetProxyUri(proxy));
+    }
+
     private static PluginMarketService CreateMarket(params PluginCatalogEntry[] entries)
     {
         var service = new PluginMarketService(

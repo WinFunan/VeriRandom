@@ -11,6 +11,10 @@ using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using Org.BouncyCastle.Asn1;
+using Org.BouncyCastle.Crypto.Parameters;
+using Org.BouncyCastle.Crypto.Signers;
+using Org.BouncyCastle.Security;
 using SecRandom.Core.Abstraction;
 using SecRandom.Core.Services.Config;
 using SecRandom.Core.Services.Verification;
@@ -49,12 +53,24 @@ public sealed class WitnessClient(
         var envelope = await response.Content.ReadFromJsonAsync<WitnessAttestationResponse>(JsonOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty attestation response.");
         var receipt = VerifyToken<WitnessReceipt>(envelope.Token);
-        if (receipt.ProofId != proof.ProofId || receipt.InputHash != proof.InputHash ||
-            receipt.PayloadHash != ToBase64Url(SHA256.HashData(FromBase64Url(proof.Payload))) ||
-            receipt.AuditPayloadHash != ToBase64Url(SHA256.HashData(FromBase64Url(proof.AuditPayload))) ||
-            receipt.ProofHash != ComputeAttestedProofHash(proof) ||
-            receipt.Mode != proof.Mode)
-            throw new InvalidDataException("Server attestation is not bound to this proof.");
+        // Name the fields that disagree: a bare "not bound" hides whether the client and service compute the
+        // canonical hash differently (proofHash), or the receipt is simply for another draw.
+        var mismatches = new List<string>();
+        if (receipt.ProofId != proof.ProofId)
+            mismatches.Add("proofId");
+        if (receipt.InputHash != proof.InputHash)
+            mismatches.Add("inputHash");
+        if (receipt.PayloadHash != ToBase64Url(SHA256.HashData(FromBase64Url(proof.Payload))))
+            mismatches.Add("payloadHash");
+        if (receipt.AuditPayloadHash != ToBase64Url(SHA256.HashData(FromBase64Url(proof.AuditPayload))))
+            mismatches.Add("auditPayloadHash");
+        if (receipt.ProofHash != ComputeAttestedProofHash(proof))
+            mismatches.Add("proofHash");
+        if (receipt.Mode != proof.Mode)
+            mismatches.Add("mode");
+        if (mismatches.Count > 0)
+            throw new InvalidDataException(
+                "Server attestation is not bound to this proof: " + string.Join(", ", mismatches));
 
         return new WitnessAttestationResult(envelope.Token, envelope.Chain, envelope.KeyId);
     }
@@ -228,9 +244,17 @@ public sealed class WitnessClient(
         CancellationToken cancellationToken)
     {
         var error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+        var retryAfter = ReadRetryAfter(response, error);
+        // Throttling at the edge is not always spelled 429: an IIS/ARR front often answers 403 or 503 with a
+        // Retry-After window. Any response that names a window is treated as transient, while a bare 403 stays a
+        // hard failure because it can also mean the request was refused for good.
+        if (response.StatusCode == HttpStatusCode.TooManyRequests
+            || (retryAfter is not null
+                && response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.ServiceUnavailable))
             return new WitnessRateLimitedException(
-                $"Witness {operation} was rate-limited: {error}", ReadRetryAfter(response, error));
+                $"Witness {operation} was rate-limited with {(int)response.StatusCode}: {error}",
+                retryAfter,
+                response.StatusCode);
 
         return new HttpRequestException(
             $"Witness {operation} failed with {(int)response.StatusCode}: {error}", null, response.StatusCode);
@@ -356,19 +380,61 @@ public sealed class WitnessClient(
             return false;
         }
 
-        using var verifier = ECDsa.Create();
+        var payloadBytes = payload.ToArray();
+        var signatureBytes = signature.ToArray();
+
         try
         {
+            using var verifier = ECDsa.Create();
             verifier.ImportSubjectPublicKeyInfo(publicKey, out var bytesRead);
-            if (bytesRead != publicKey.Length)
-                return false;
+            if (bytesRead == publicKey.Length
+                && verifier.VerifyData(payloadBytes, signatureBytes, HashAlgorithmName.SHA256,
+                    DSASignatureFormat.Rfc3279DerSequence))
+                return true;
+
+            if (bytesRead == publicKey.Length)
+                return VerifyWithManagedProvider(publicKey, payloadBytes, signatureBytes);
         }
         catch (CryptographicException)
         {
-            return false;
+            // Some Windows hosts ship a CNG provider that cannot open a key store at all
+            // (CngHelpers.OpenStorageProvider throws before any key material is touched). A healthy receipt
+            // must not be reported as invalid just because the platform provider is unavailable.
+            return VerifyWithManagedProvider(publicKey, payloadBytes, signatureBytes);
         }
 
-        return verifier.VerifyData(payload, signature, HashAlgorithmName.SHA256, DSASignatureFormat.Rfc3279DerSequence);
+        return false;
+    }
+
+    /// <summary>
+    ///     Verifies an ECDSA P-256/SHA-256 receipt with BouncyCastle. The witness token signature is DER, while
+    ///     BouncyCastle's signer takes the fixed r‖s form, so the DER integer pair is decoded first.
+    /// </summary>
+    private static bool VerifyWithManagedProvider(byte[] publicKeySpki, byte[] payload, byte[] derSignature)
+    {
+        try
+        {
+            if (PublicKeyFactory.CreateKey(publicKeySpki) is not ECPublicKeyParameters publicKey)
+                return false;
+
+            var sequence = Asn1Object.FromByteArray(derSignature) as Asn1Sequence;
+            if (sequence is null
+                || sequence.Count != 2
+                || sequence[0] is not DerInteger r
+                || sequence[1] is not DerInteger s)
+                return false;
+
+            var verifier = new ECDsaSigner();
+            verifier.Init(false, publicKey);
+            // BouncyCastle's ECDsaSigner takes the message digest, not the message: the receipt is signed as
+            // ECDSA-P256-SHA256, so hash the payload exactly like the platform verifier does.
+            return verifier.VerifySignature(SHA256.HashData(payload), r.PositiveValue, s.PositiveValue);
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException
+                                              or IOException or FormatException or InvalidCastException)
+        {
+            return false;
+        }
     }
 
     /// <summary>
@@ -559,8 +625,8 @@ public sealed class WitnessClient(
 ///     <see cref="DrawProofAttestationService" /> reschedules from <see cref="RetryAfter" /> without spending one of
 ///     its bounded attempts, so a classroom burst can never permanently fail a proof.
 /// </summary>
-public sealed class WitnessRateLimitedException(string message, TimeSpan? retryAfter)
-    : HttpRequestException(message, null, HttpStatusCode.TooManyRequests)
+public sealed class WitnessRateLimitedException(string message, TimeSpan? retryAfter, HttpStatusCode statusCode)
+    : HttpRequestException(message, null, statusCode)
 {
     public TimeSpan? RetryAfter { get; } = retryAfter;
 }

@@ -2604,3 +2604,43 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 - `SecRandom.Desktop` 与 `SecRandom.Core.Tests` 构建 0 错误。
 - `WitnessRateLimitTests` + `WitnessReceiptKeySelectionTests` + `RosterListRefreshSourceTests` 全部通过（16/16 中的新增 7 条）。
 - `WitnessLiveTests` 在 `VERIRANDOM_WITNESS_LIVE=1` 下通过一次（未触发限流）。
+
+---
+
+## 89. 修复“服务正常但证明提交必失败”（回执验签依赖平台加密组件），并让插件商城走自建代理
+
+### 症状
+
+- 见证服务 `/healthz` 正常、`/v1/proofs/attest` 也返回 200，但客户端把每一次提交都记为失败，重试到上限后队列项变为 Failed。
+- 队列里的 `LastError` 是 `Witness token signature is invalid.`。
+
+### 原因
+
+- `WitnessClient.AttestAsync` 在拿到 200 回执后必须用 P-256 验签，原实现只调用平台 `ECDsa`（Windows 上是 CNG）。本机 CNG 在 `CngHelpers.OpenStorageProvider` 就抛 `CryptographicException`，于是**服务端已经签发的合法回执被本地判成签名无效**，每次提交都走“失败并重试”分支；`healthz`/`keys` 不需要验签，所以看起来一切正常。
+- 此前的冒烟测试用“平台不可用时只读载荷、不验签”的兜底掩盖了这一点，等于从未在真机上验证过生产验签路径。
+- 插件市场仍在直连 GitHub；自建文件代理已在放行插件索引仓库与各插件仓库的发布资产（实测 `index.json`、`index.json.sig`、两个插件 `.srpx` 均为 200）。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/Services/Verification/WitnessClient.cs` | `TryVerifySignature` 平台验签失败或返回 false 时回退到 BouncyCastle 托管验签：解析 SPKI → `ECDsaSigner`，签名先按 DER 解出 r/s，并**先做 SHA-256 摘要**（BC 的 `ECDsaSigner` 接收的是摘要，不是原文）。绑定检查改为按字段列出不一致项（`proofId`/`inputHash`/`payloadHash`/`auditPayloadHash`/`proofHash`/`mode`） |
+| `SecRandom/Services/Verification/WitnessClient.cs` | 节流判定扩展：`429`，或带 `Retry-After`（头或 `retry_after_ms` 体）的 `403`/`503` 都抛 `WitnessRateLimitedException`（携带真实状态码）；裸 `403` 仍按硬失败处理，避免把拒绝当作可无限重试 |
+| `SecRandom/Services/Plugins/PluginMarketService.cs` | 新增 `TryGetProxyUri`：`github.com/<owner>/<repo>/releases/download/...` 原样映射，`raw.githubusercontent.com/<owner>/<repo>/<ref>/<path>` 改写为 `<owner>/<repo>/raw/<ref>/<path>`，其它主机直连；`DownloadAsync` 代理优先，`HttpRequestException` 或单次超时后回退 GitHub。索引签名与包 SHA-256 仍是信任边界 |
+| `SecRandom.Core.Tests/WitnessTokenVerificationTests.cs`（新增） | 用 BouncyCastle 生成 P-256 密钥与 token，走 `WitnessClient.VerifyToken` 校验；在本机（平台验签不可用）会实际覆盖托管回退路径 |
+| `SecRandom.Core.Tests/WitnessLiveTests.cs` | 删除“平台不可用就只读载荷”的兜底，改为始终调用生产 `VerifyToken`；证明改用生产形态（`secrandom-draw-proof/v2` + `AlgorithmEngineVersion` 3.5.0），避免 v1 冒烟掩盖服务端版本/格式问题 |
+| `SecRandom.Core.Tests/PluginMarketTests.cs` | 钉住代理映射：release 资产、raw 内容、非 GitHub 主机不代理、已代理地址不二次代理 |
+| `AGENTS.md`、`SecRandom/AGENTS.md` | 更新“证明验签不得依赖 CNG”“插件商城 proxy-first”两处约定，并修正“代理只服务 VeriRandom”的过期描述 |
+
+### 边界
+
+- 托管验签不是“跳过验签”：仍然完整校验 ECDSA-P256-SHA256 与回执绑定，只是在平台提供程序不可用时换一个实现。
+- 节流仍不消耗 6 次尝试额度；但只有服务明确给出窗口（或 429）才按节流处理，普通 4xx 依旧是失败。
+- 插件下载仍以 Ed25519 签名的索引与每包 SHA-256 为准；代理只改变传输，不改变信任根，也不受 SECTL 出境开关约束。
+- 代理不可用、未放行或超时会自动回源 GitHub，因此旧代理行为不会把商城卡死。
+
+### 验证
+
+- `SecRandom.Desktop` 与 `SecRandom.Core.Tests` 构建 0 错误。
+- `WitnessLiveTests` 在 `VERIRANDOM_WITNESS_LIVE=1` 下**启用完整验签**后通过（本机 CNG 不可用，实际走托管回退）。
+- 实测代理：`SECTL/SecRandom-PluginIndex/releases/download/generated/index.json`、`.../index.json.sig`、`lzy98276/SecRandom-Blue-Archive-Plugins/...srpx`、`SECTL/SecRandom-SecAgent-Plugin/...srpx` 均 200。

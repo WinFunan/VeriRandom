@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Json;
-using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -185,36 +184,10 @@ public sealed class WitnessLiveTests
     }
 
     /// <summary>
-    ///     Verifies a receipt whenever this machine can import the witness's P-256 key. A development
-    ///     environment whose CNG provider cannot open a key store (the repository's known "EC unavailable"
-    ///     baseline) can still run the HTTP half of this smoke test, but only reads the payload.
+    ///     Verifies a receipt exactly like production does. This host's CNG provider cannot import a P-256 key,
+    ///     so the call also exercises the managed (BouncyCastle) fallback instead of skipping verification.
     /// </summary>
-    private static WitnessReceipt ReadReceipt(string token)
-    {
-        if (!CanVerifySignatures())
-        {
-            var payload = WitnessClient.FromBase64Url(token.Split('.')[0]);
-            return JsonSerializer.Deserialize<WitnessReceipt>(payload, JsonOptions)
-                   ?? throw new InvalidDataException("Witness token payload is invalid.");
-        }
-
-        return WitnessClient.VerifyToken<WitnessReceipt>(token);
-    }
-
-    private static bool CanVerifySignatures()
-    {
-        try
-        {
-            using var probe = ECDsa.Create();
-            probe.ImportSubjectPublicKeyInfo(
-                Convert.FromBase64String(WitnessClient.TrustedReceiptKeys[0].PublicKey), out _);
-            return true;
-        }
-        catch (CryptographicException)
-        {
-            return false;
-        }
-    }
+    private static WitnessReceipt ReadReceipt(string token) => WitnessClient.VerifyToken<WitnessReceipt>(token);
 
     private static DrawProof CreateProof()
     {
@@ -240,12 +213,15 @@ public sealed class WitnessLiveTests
         var payload = VerificationWireCodec.EncodeProofPayload(input, seed, drawn.Winners);
         var proof = new DrawProof
         {
-            Format = "secrandom-draw-proof/v1",
+            // Mirror the production writer (VerificationDrawCoordinator.CreateProof): v2 format and the
+            // application's ordinary engine version. A v1-only smoke test would pass against a witness that
+            // is too old for the proofs real clients submit.
+            Format = "secrandom-draw-proof/v2",
             ProofId = Guid.NewGuid(),
             Mode = VerificationProofMode.OfflineReproducible,
             CreatedAtUtc = DateTimeOffset.UtcNow,
             AlgorithmId = VerificationWireCodec.GetAlgorithmId(input.AlgorithmProfile),
-            AlgorithmEngineVersion = VerificationWireCodec.GetEngineVersion(input.SamplingMode),
+            AlgorithmEngineVersion = VerificationWireCodec.AlgorithmEngineVersion,
             InputHash = Base64Url.Encode(VerificationWireCodec.ComputeInputHash(input)),
             Payload = Base64Url.Encode(payload),
             AuditPayload = Base64Url.Encode(input.AuditPayload),
