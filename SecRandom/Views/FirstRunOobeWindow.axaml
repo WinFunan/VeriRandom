@@ -365,7 +365,8 @@
                 <!-- 集控：插在「桌面集成」与「隐私」之间。它和桌面集成同属"这台机器怎么接入"的本机设置
                      （都以本机状态/系统状态为准，都不写 settings.json），而隐私是"本机往外发什么"，
                      必须留在完成页之前作为最后一项需要用户表态的内容。 -->
-                <ScrollViewer IsVisible="{Binding ViewModel.IsFullSetup}">
+                <ScrollViewer IsVisible="{Binding ViewModel.IsFullSetup}"
+                              IsEnabled="{x:Static core:GlobalConstants.ControlNodeUiEnabled}">
                     <StackPanel Margin="32" Spacing="8">
                         <TextBlock Text="{x:Static langs:Resources.C_ControlTitle}"
                                    Theme="{StaticResource TitleTextBlockStyle}" />

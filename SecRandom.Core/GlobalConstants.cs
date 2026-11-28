@@ -102,6 +102,15 @@ public static class GlobalConstants
     /// <remarks>暂时隐藏，理由同上：隐藏不等于同意，跨境的确认仍由 <c>SectlTrafficPolicy</c> 把关。</remarks>
     public const bool ShowCrossBorderTransferNotice = false;
 
+    /// <summary>
+    ///     集控界面（设置页与首次引导页）是否可用。
+    /// </summary>
+    /// <remarks>
+    ///     临时置灰开关：只影响这两处界面，不改变已保存的节点状态与宿主服务的运行行为；把它改回
+    ///     <c>true</c> 即可恢复交互。设置导航里的条目保持可见但不可点击，避免用户误以为功能被移除。
+    /// </remarks>
+    public const bool ControlNodeUiEnabled = false;
+
     // 本分支的品牌色：默认自定义主题色用它，抽取动画的固定色也从这里取。
     // 不再沿用上游/系统的 Windows 蓝，界面第一眼就能和上游区分开。
     public const string DefaultThemeColor = "#00897B";

@@ -2644,3 +2644,30 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 - `SecRandom.Desktop` 与 `SecRandom.Core.Tests` 构建 0 错误。
 - `WitnessLiveTests` 在 `VERIRANDOM_WITNESS_LIVE=1` 下**启用完整验签**后通过（本机 CNG 不可用，实际走托管回退）。
 - 实测代理：`SECTL/SecRandom-PluginIndex/releases/download/generated/index.json`、`.../index.json.sig`、`lzy98276/SecRandom-Blue-Archive-Plugins/...srpx`、`SECTL/SecRandom-SecAgent-Plugin/...srpx` 均 200。
+
+---
+
+## 90. 集控界面暂时置灰（仅界面层）
+
+### 背景
+
+集控（控制节点 + 控制面）暂时不对外开放配置，但完整移除页面会牵连导航、搜索、OOBE 步骤与既有注册，改动面过大。这里只做**界面层的临时置灰**，保留页面与运行服务。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom.Core/GlobalConstants.cs` | 新增 `ControlNodeUiEnabled = false`（临时开关，改回 `true` 即恢复交互） |
+| `SecRandom/Views/SettingsPages/General/ControlSettingsPage.axaml` | 根 `ScrollViewer` 绑定 `IsEnabled` 到该常量，整页控件置灰 |
+| `SecRandom/Views/SettingsView.axaml.cs` | 构建导航后把 `settings.general.control` 的 `FANavigationViewItem.IsEnabled` 置为 false，条目仍可见但不可点击 |
+| `SecRandom/Views/FirstRunOobeWindow.axaml` | 集控页根 `ScrollViewer` 绑定同一个 `IsEnabled`，OOBE 该页控件置灰；步骤本身仍保留 |
+
+### 边界
+
+- **只影响界面**：`data/config/control/node-state.json` 中已保存的开关/身份、`ControlNodeHostedService` 的连接行为、控制面 REST 客户端与 IPC 路由都不变。若要让节点真正停止连接，需要另行关闭设备开关或停用宿主服务。
+- 页面仍注册在 `PagesRegistryService`，因此设置搜索仍能跳到该页（页面为置灰态），不会出现“搜到但打不开”的死链。
+- 恢复方式只有一处：把 `ControlNodeUiEnabled` 改回 `true`，导航项、页面与 OOBE 同时恢复。
+
+### 验证
+
+- `SecRandom.Desktop` 构建 0 错误（含 XAML 编译）。

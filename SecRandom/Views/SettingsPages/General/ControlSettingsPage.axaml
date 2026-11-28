@@ -7,11 +7,12 @@
              xmlns:lc="clr-namespace:SecRandom.Langs.SettingsPages.General.Control"
              xmlns:cn="clr-namespace:SecRandom.Core.Services.ControlNode;assembly=SecRandom.Core"
              xmlns:vm="clr-namespace:SecRandom.ViewModels.SettingsPages"
+             xmlns:core="clr-namespace:SecRandom.Core;assembly=SecRandom.Core"
              xmlns:sr="http://secrandom.sectl.cn/schemas/xaml/core"
              mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
              x:Class="SecRandom.Views.SettingsPages.General.ControlSettingsPage"
              x:DataType="vm:ControlSettingsPageViewModel">
-    <ScrollViewer>
+    <ScrollViewer IsEnabled="{x:Static core:GlobalConstants.ControlNodeUiEnabled}">
         <!-- 分类顺序固定为：远程控制 → 集控平台 → 集控接入 → 连接与状态 → 高级连接设置。
              接入卡按 v4 的双因子拆成三段：未接入（地点 ID + 配对码）、已接入（地点/本机信息）、班级选择。
              未接入时后两段隐藏，避免用户以为"填个班级就能被控制"。 -->

@@ -1093,6 +1093,16 @@ public partial class SettingsView : ViewBase, IFANavigationPageFactory, INotifyP
                 : settingsPages
                     .Where(info => info.Location == PageLocation.Bottom)
                     .ToNavigationViewItems(ViewModel.FlattenNavigationItems));
+
+        // 集控界面暂时置灰：导航项保持可见但不可点击，页面内容也按同一常量禁用；把常量改回 true 即恢复。
+        if (!GlobalConstants.ControlNodeUiEnabled)
+        {
+            foreach (var item in ViewModel.FlattenNavigationItems.OfType<FANavigationViewItem>())
+            {
+                if (item.Tag is PageInfo { Id: "settings.general.control" })
+                    item.IsEnabled = false;
+            }
+        }
     }
 
     private void CoreNavigate(PageInfo info, bool isBack = false, bool updateNavigationSelection = true)
