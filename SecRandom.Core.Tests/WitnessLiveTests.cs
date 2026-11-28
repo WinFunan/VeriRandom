@@ -31,7 +31,7 @@ public sealed class WitnessLiveTests
 
         var cancellationToken = TestContext.Current.CancellationToken;
         var clientId = Guid.NewGuid().ToString("D");
-        var proof = CreateProof();
+        var proof = TestProofFactory.CreateOrdinaryProof();
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 
         var (attestStatus, attestBody) = await PostWithRetryAsync(
@@ -188,61 +188,6 @@ public sealed class WitnessLiveTests
     ///     so the call also exercises the managed (BouncyCastle) fallback instead of skipping verification.
     /// </summary>
     private static WitnessReceipt ReadReceipt(string token) => WitnessClient.VerifyToken<WitnessReceipt>(token);
-
-    private static DrawProof CreateProof()
-    {
-        var audit = Encoding.UTF8.GetBytes(
-            """{"format":"secrandom-anonymous-audit/v2","operation":"roll-call","requestedCount":1,"candidateCount":3}""");
-        var input = new VerificationDrawInput
-        {
-            Kind = VerificationDrawKind.Student,
-            SamplingMode = VerificationSamplingMode.HistoryBalancedWeighted,
-            AlgorithmProfile = VerificationAlgorithmProfile.StudentFairNoRepeat,
-            Count = 1,
-            Candidates =
-            [
-                new VerificationCandidate(Guid.Parse("11111111-1111-1111-1111-111111111111"), 0, 1_000_000, false),
-                new VerificationCandidate(Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 1_000_000, false),
-                new VerificationCandidate(Guid.Parse("33333333-3333-3333-3333-333333333333"), 0, 1_000_000, false)
-            ],
-            AuditPayload = audit
-        };
-
-        var seed = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
-        var drawn = new ManagedVerificationKernel().Draw(input, seed);
-        var payload = VerificationWireCodec.EncodeProofPayload(input, seed, drawn.Winners);
-        var proof = new DrawProof
-        {
-            // Mirror the production writer (VerificationDrawCoordinator.CreateProof): v2 format and the
-            // application's ordinary engine version. A v1-only smoke test would pass against a witness that
-            // is too old for the proofs real clients submit.
-            Format = "secrandom-draw-proof/v2",
-            ProofId = Guid.NewGuid(),
-            Mode = VerificationProofMode.OfflineReproducible,
-            CreatedAtUtc = DateTimeOffset.UtcNow,
-            AlgorithmId = VerificationWireCodec.GetAlgorithmId(input.AlgorithmProfile),
-            AlgorithmEngineVersion = VerificationWireCodec.AlgorithmEngineVersion,
-            InputHash = Base64Url.Encode(VerificationWireCodec.ComputeInputHash(input)),
-            Payload = Base64Url.Encode(payload),
-            AuditPayload = Base64Url.Encode(input.AuditPayload),
-            Result = new DrawProofResult
-            {
-                WinnerRecordIds = drawn.Winners.Select(winner => winner.RecordId).ToArray()
-            }
-        };
-
-        var proofHash = WitnessClient.ComputeAttestedProofHash(proof);
-        return proof with
-        {
-            Chain = new DrawProofChain
-            {
-                FormatVersion = 1,
-                Index = 1,
-                PrevHash = string.Empty,
-                SelfHash = ProofChainStore.ComputeSelfHash(1, string.Empty, proofHash)
-            }
-        };
-    }
 
     private static OwnProof CreateOwnProof(DrawProof proof)
     {

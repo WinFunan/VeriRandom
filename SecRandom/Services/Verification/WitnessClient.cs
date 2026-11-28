@@ -29,6 +29,12 @@ public sealed class WitnessClient(
     DeviceUuidStore deviceUuidStore,
     ILogger<WitnessClient> logger) : IWitnessClient
 {
+    /// <summary>
+    ///     Receipt keys this instance trusts. Production keeps the published ring; tests replace it with a local
+    ///     authority so the whole submit → parse → verify → persist path can run without the live service.
+    /// </summary>
+    internal IReadOnlyList<(string? KeyId, string PublicKey)> ReceiptKeyRing { get; set; } = TrustedReceiptKeys;
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web)
     {
         Converters = { new JsonStringEnumConverter(JsonNamingPolicy.KebabCaseLower) }
@@ -52,7 +58,7 @@ public sealed class WitnessClient(
             throw await CreateWitnessFailureAsync(response, "attestation", cancellationToken).ConfigureAwait(false);
         var envelope = await response.Content.ReadFromJsonAsync<WitnessAttestationResponse>(JsonOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty attestation response.");
-        var receipt = VerifyToken<WitnessReceipt>(envelope.Token);
+        var receipt = VerifyToken<WitnessReceipt>(envelope.Token, ReceiptKeyRing);
         // Name the fields that disagree: a bare "not bound" hides whether the client and service compute the
         // canonical hash differently (proofHash), or the receipt is simply for another draw.
         var mismatches = new List<string>();
@@ -99,7 +105,7 @@ public sealed class WitnessClient(
 
         var envelope = await response.Content.ReadFromJsonAsync<WitnessAttestationResponse>(JsonOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty own-proof response.");
-        var receipt = VerifyToken<WitnessReceipt>(envelope.Token);
+        var receipt = VerifyToken<WitnessReceipt>(envelope.Token, ReceiptKeyRing);
         if (receipt.ProofId != own.ProofId
             || !string.Equals(receipt.Role, "server-own-anchor", StringComparison.Ordinal))
             throw new InvalidDataException("Own proof anchor is not bound to this reference node.");
@@ -152,7 +158,7 @@ public sealed class WitnessClient(
             .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty notarization response.");
         var proof = envelope.Proof;
         var receipt = VerifyToken<WitnessReceipt>(proof.Witness?.Receipt
-            ?? throw new InvalidDataException("Formal notarization did not include a receipt."));
+            ?? throw new InvalidDataException("Formal notarization did not include a receipt."), ReceiptKeyRing);
         if (proof.Format != DrawProof.FormatV3
             || proof.ProofId != request.ProofId || proof.ParentProofId != request.ParentProofId || proof.Mode != VerificationProofMode.OnlineWitnessed
             || proof.InputHash != request.InputHash || proof.AlgorithmSpecId != request.AlgorithmSpecId
@@ -443,7 +449,13 @@ public sealed class WitnessClient(
     ///     only proves the service issued *some* attestation, so without the binding comparison an unrelated
     ///     (yet perfectly valid) receipt would pass as evidence for this proof.
     /// </summary>
-    internal static bool TryValidateStoredReceipt(DrawProof proof, out WitnessReceipt? receipt)
+    internal static bool TryValidateStoredReceipt(DrawProof proof, out WitnessReceipt? receipt) =>
+        TryValidateStoredReceipt(proof, TrustedReceiptKeys, out receipt);
+
+    internal static bool TryValidateStoredReceipt(
+        DrawProof proof,
+        IReadOnlyList<(string? KeyId, string PublicKey)> trustedKeys,
+        out WitnessReceipt? receipt)
     {
         ArgumentNullException.ThrowIfNull(proof);
         receipt = null;
@@ -453,7 +465,7 @@ public sealed class WitnessClient(
 
         try
         {
-            var parsed = VerifyToken<WitnessReceipt>(proof.Witness!.Receipt!);
+            var parsed = VerifyToken<WitnessReceipt>(proof.Witness!.Receipt!, trustedKeys);
             if (parsed.ProofId != proof.ProofId || parsed.InputHash != proof.InputHash ||
                 parsed.PayloadHash != ToBase64Url(SHA256.HashData(FromBase64Url(proof.Payload))) ||
                 parsed.AuditPayloadHash != ToBase64Url(SHA256.HashData(FromBase64Url(proof.AuditPayload))) ||
