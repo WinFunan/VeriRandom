@@ -132,8 +132,9 @@ public sealed class WitnessLiveTests
     }
 
     /// <summary>
-    ///     Posts a proof, waiting out a <c>429</c> once instead of failing the smoke test: the witness protects its
-    ///     signing endpoint with a rate limit, so a manual test run must respect the advertised window.
+    ///     Posts a proof, waiting out a <c>429</c> or a transient network failure once instead of failing the smoke
+    ///     test: the witness protects its signing endpoint with a rate limit, and a sandbox exit proxy can drop one
+    ///     connection. A persistent failure is still reported.
     /// </summary>
     private static async Task<(int StatusCode, string Body)> PostWithRetryAsync(
         HttpClient http,
@@ -146,20 +147,34 @@ public sealed class WitnessLiveTests
         var body = string.Empty;
         for (var attempt = 1; attempt <= 2; attempt++)
         {
-            using var request = new HttpRequestMessage(
-                HttpMethod.Post,
-                new Uri(new Uri(WitnessClient.WitnessServiceUrl), relativePath))
+            TimeSpan? retryAfter = null;
+            try
             {
-                Content = contentFactory()
-            };
-            request.Headers.Add("X-SecRandom-Client-Id", clientId);
-            using var response = await http.SendAsync(request, cancellationToken);
-            statusCode = (int)response.StatusCode;
-            body = await response.Content.ReadAsStringAsync(cancellationToken);
-            if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt == 2)
-                break;
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    new Uri(new Uri(WitnessClient.WitnessServiceUrl), relativePath))
+                {
+                    Content = contentFactory()
+                };
+                request.Headers.Add("X-SecRandom-Client-Id", clientId);
+                using var response = await http.SendAsync(request, cancellationToken);
+                statusCode = (int)response.StatusCode;
+                body = await response.Content.ReadAsStringAsync(cancellationToken);
+                if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt == 2)
+                    return (statusCode, body);
 
-            var wait = RateLimitWait(response);
+                retryAfter = RateLimitWait(response);
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && attempt < 2)
+            {
+                // A single dropped connection or proxy timeout is retried once.
+            }
+            catch (HttpRequestException) when (attempt < 2)
+            {
+                // Same for a connectivity failure that never produced a response.
+            }
+
+            var wait = retryAfter ?? TimeSpan.FromSeconds(1);
             if (wait > TimeSpan.FromSeconds(60))
                 wait = TimeSpan.FromSeconds(60);
             await Task.Delay(wait, cancellationToken);
