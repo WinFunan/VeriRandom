@@ -9,10 +9,11 @@
 #
 # 版本号约定（规则在 SecRandom.Core/Helpers/ReleaseVersion.cs，脚本侧是 scripts/Format-ReleaseVersion.ps1）：
 #   - 默认跟随上游的 SemVer：v3.1.5、v3.0.0-beta.1、v3.0.0-alpha.2
-#   - 需要在**不递增上游 SemVer**的前提下发布下游自有版本时，追加 Mu 序号：v3.1.5 Mu 1、v3.1.5 Mu 2 …
+#   - 需要在**不递增上游 SemVer**的前提下发布下游自有版本时，追加 Mu 序号：v3.2.0-Mu.1、v3.2.0-Mu.2 …
 #     它按（数值核心, Mu 序号）排序，因此 Mu 2 比 Mu 1 新、比 v3.1.6 旧；带 Mu 的标签属于 release 频道，
-#     不是预览版。标签里带空格是可以的（界面上就显示成「v3.1.5 Mu 1」），MSBuild 的 -p:Version 与
-#     NuGet 包版本会被格式化成 3.1.5-mu.1，发布产物文件名则沿用标签原文；想自己写成 v3.1.5-Mu.1 也等价
+#     不是预览版。Git 的引用名不能含空格，所以**标签必须写成 v3.2.0-Mu.1 这种带分隔符的形式**；界面上
+#     显示的是标签原文（v3.2.0-Mu.1），MSBuild 的 -p:Version 与 NuGet 包版本会被格式化成 3.2.0-mu.1，
+#     发布产物文件名沿用标签原文。channels.release.tag 必须与标签逐字一致
 # 其余字段为说明性质：客户端下载地址由自身的仓库常量拼出，清单文件名也是硬编码的。
 schema_version: 2
 product: VeriRandom
@@ -26,14 +27,15 @@ runtime:
 sources:
   github_mirror:
     display_name: VeriRandom 文件代理
-    # 自建代理，只代理 github.com/WinFunan/VeriRandom（raw / releases / archive），
-    # 不代理网页、API 与其它仓库；不属于 SECTL 服务，联网总开关不约束它。
+    # 自建代理：除 github.com/WinFunan/VeriRandom（raw / releases / archive）外，
+    # 也已放行插件索引仓库 SECTL/SecRandom-PluginIndex 与各插件仓库的发布资产；
+    # 不代理网页与 API。它不属于 SECTL 服务，联网总开关不约束它。
     prefix: https://vr-ghproxy.yeyixiao.net/
   github:
     display_name: GitHub
 channels:
   release:
-    tag: v3.1.6
+    tag: v3.2.0-Mu.1
   beta:
     tag: v3.0.0-beta.1
   alpha:

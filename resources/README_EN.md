@@ -24,6 +24,8 @@
 
 > [!NOTE]
 > VeriRandom is released under GNU GPLv3. You may modify and redistribute the source, but derivative redistributions must also use GNU GPLv3.
+>
+> This fork does not provide upstream's account cloud backup. Ordinary draw proofs are verified and stored by this fork's own witness service, and only when the user chooses to submit them.
 
 ## VeriRandom
 
@@ -36,7 +38,7 @@ These are the capabilities this fork adds on top of upstream SecRandom. The sect
 1. **NIST Beacon entropy and Up/Own dual-chain proofs** — an authoritative external beacon can seed a draw, so the operator cannot inject entropy of their own; Up-chain nodes stay readable after a migration to upstream.
 2. **Proof trust scoring** — a built-in evidence grader takes the sources the operator trusts (chain integrity, timestamp, server receipt, human time attestation) and produces an explainable report instead of leaving trust to judgement.
 3. **TSA timestamping can be switched off** — turning it off raises a dialog explaining how the beacon period anchor depends on it; the privacy page discloses that a time-stamp request sends de-identified data to WoTrus.
-4. **Cross-border transfer gate, nothing uploaded by default** — every path that could send data to SECTL goes through one gate, and uploading a draw to the upstream witness service is off unless it is turned on.
+4. **Cross-border transfer gate, nothing uploaded by default** — every path that could send data to SECTL goes through one gate; ordinary draw proofs are submitted only when you opt in, and they go to this fork's own witness service.
 5. **More conservative privacy defaults** — telemetry and online status are both off on a fresh install.
 6. **Detached configuration signing** — the private key stays on the operator's trusted device while the draw machine holds only the public key, so a tampered policy is refused at startup; the public key fingerprint is shown for comparison.
 7. **TOTP can be used alone, but only as an interface-level restriction** — TOTP-only verification is available again. The cost is that the TOTP secret is kept readable inside this machine's data directory, so anyone who can read that file can generate valid codes: it stops accidental operation in the UI, not an attacker who already has file access. The app shows a dialog the first time the combination becomes available and repeats the warning in the verification window; for protection that actually stops someone, keep "Require All Selected Methods" or pair TOTP with a USB key. The readable seed is cleaned up when that mode is turned back on or the password is removed.
@@ -45,8 +47,9 @@ These are the capabilities this fork adds on top of upstream SecRandom. The sect
 10. **Proof replay** — replays a proof locally against a roster you supply and compares the recomputed names with what was displayed, which upstream verification does not do.
 11. **Raw random number page** — generates a raw number inside a range and immediately writes its own proof record, and warns on the spot when a source that cannot be re-checked later (random.org, the local CSPRNG) is mixed in.
 12. **Courseware markers** — a QR code pasted onto a slide starts the draw with the parameters it carries when that slide is shown, so a presentation clicker only has to turn pages.
-13. **Proof details** — shows the same public parameters a server-side verification page shows, under a notice that they are what the file claims rather than a conclusion checked locally.
+13. **Proof details** — shows the same public parameters the verification view shows, under a notice that they are what the file claims rather than a conclusion checked locally.
 14. **Resizable result card** — the floating result card can be dragged and resized from any edge or corner, remembers its size, and works with touch.
+15. **Self-hosted witness and reference records** — ordinary draw proofs can be submitted to this fork's own witness service for replay verification and signing (never by default, always switchable off); with an external randomness source enabled, a reference record that can be checked against the published pulse is stored alongside. Formal notarization still follows the upstream flow.
 
 ## Features
 
@@ -70,9 +73,9 @@ These are the capabilities this fork adds on top of upstream SecRandom. The sect
 
 - Every draw automatically saves a proof record file.
 - The random-number page generates a raw number inside the chosen range and immediately writes its own proof record; the value can be recomputed later from the source material that record stores.
-- Selecting a proof in the replay window shows the same public parameters a server-side verification page shows: input and audit commitments, random material, pool rule, sampling, average-gap protection, and the share-debt parameters. The dialog says plainly at the top that these are what the proof file itself claims, and that trust has to come from the evidence grader and the replay result.
+- Selecting a proof in the replay window shows the same public parameters the verification view shows: input and audit commitments, random material, pool rule, sampling, average-gap protection, and the share-debt parameters. The dialog says plainly at the top that these are what the proof file itself claims, and that trust has to come from the evidence grader and the replay result.
 - You can choose to involve the server in and witness the draw process.
-- Draw results can be checked again through official channels.
+- Draw results can be replayed locally, or verified by the witness service after submission.
 
 ### Data, privacy, and security
 
@@ -89,8 +92,8 @@ These are the capabilities this fork adds on top of upstream SecRandom. The sect
 
 Notes:
 
-- Every draw saves a locally replayable proof immediately and submits that same proof for server replay signing; its digest also goes to a third-party time-stamp authority (the digest only — never the roster or the draw content)
-- Local proofs form an append-only hash chain, so deleting or rewriting one leaves a gap; the service remembers the chain head it has seen for each device, so wiping local proofs and rebuilding the chain is reported as a backwards chain position
+- Every draw saves a locally replayable proof immediately; when submission is enabled, that same proof goes to this fork's witness service for replay verification and signing (the anonymized digest only — never the roster or the draw content). While third-party timestamping is on (the default), the proof digest also goes to a time-stamp authority
+- Local proofs form an append-only hash chain, so deleting or rewriting one leaves a gap; the witness service remembers the chain head it has seen for each device, so wiping local proofs and rebuilding the chain is reported as a backwards chain position
 - A proof commits a digest of the "record id to name/number/group" mapping of the roster it used, so editing the list **after** the draw to point a winning record at someone else is detectable
 - Filtering the roster **before** the draw (deleting or disabling a student first) cannot be proven: the digest only covers the roster as it stood at draw time. Covering that would need a "confirm the roster with a third party before drawing" flow, which is not implemented
 

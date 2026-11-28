@@ -8,9 +8,10 @@
 #
 # Tag shapes this repository releases (the rule itself lives in SecRandom.Core/Helpers/ReleaseVersion.cs):
 #   v3.1.5            upstream-synced stable release        -> channel release
-#   v3.1.5 Mu 1       downstream rebuild of v3.1.5          -> channel release (NOT a preview: it is
+#   v3.1.5-Mu.1       downstream rebuild of v3.1.5          -> channel release (NOT a preview: it is
 #                     a finished build of the same upstream version, and "Mu 2" must reach users of
-#                     "Mu 1"). The tagged commit must point channels.release at this exact tag.
+#                     "Mu 1"). A Git ref cannot contain a space, so the tagged name uses a separator.
+#                     The tagged commit must point channels.release at this exact tag.
 #   v3.0.0-beta.1     upstream preview                       -> channel beta
 #   v3.0.0-alpha.2    upstream preview                       -> channel alpha
 [CmdletBinding()]
