@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
@@ -34,17 +35,11 @@ public sealed class WitnessLiveTests
         var proof = CreateProof();
         using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
 
-        using var attestRequest = new HttpRequestMessage(
-            HttpMethod.Post,
-            new Uri(new Uri(WitnessClient.WitnessServiceUrl), "v1/proofs/attest"))
-        {
-            Content = JsonContent.Create(proof, options: JsonOptions)
-        };
-        attestRequest.Headers.Add("X-SecRandom-Client-Id", clientId);
-        using var attestResponse = await http.SendAsync(attestRequest, cancellationToken);
-        var attestBody = await attestResponse.Content.ReadAsStringAsync(cancellationToken);
-        Assert.True(attestResponse.IsSuccessStatusCode,
-            $"witness returned {(int)attestResponse.StatusCode}: {attestBody}");
+        var (attestStatus, attestBody) = await PostWithRetryAsync(
+            http, "v1/proofs/attest",
+            () => JsonContent.Create(proof, options: JsonOptions), clientId, cancellationToken);
+        Assert.True(attestStatus is >= 200 and < 300,
+            $"witness returned {attestStatus}: {attestBody}");
 
         var envelope = JsonSerializer.Deserialize<WitnessAttestationResponse>(attestBody, JsonOptions)
                        ?? throw new InvalidDataException("The witness returned an empty attestation response.");
@@ -56,16 +51,10 @@ public sealed class WitnessLiveTests
         Assert.Equal("genesis", envelope.Chain!.Status);
 
         var own = CreateOwnProof(proof);
-        using var ownRequest = new HttpRequestMessage(
-            HttpMethod.Post,
-            new Uri(new Uri(WitnessClient.WitnessServiceUrl), "v1/own-proofs/attest"))
-        {
-            Content = JsonContent.Create(own, options: JsonOptions)
-        };
-        ownRequest.Headers.Add("X-SecRandom-Client-Id", clientId);
-        using var ownResponse = await http.SendAsync(ownRequest, cancellationToken);
-        var ownBody = await ownResponse.Content.ReadAsStringAsync(cancellationToken);
-        Assert.True(ownResponse.IsSuccessStatusCode, $"witness returned {(int)ownResponse.StatusCode}: {ownBody}");
+        var (ownStatus, ownBody) = await PostWithRetryAsync(
+            http, "v1/own-proofs/attest",
+            () => JsonContent.Create(own, options: JsonOptions), clientId, cancellationToken);
+        Assert.True(ownStatus is >= 200 and < 300, $"witness returned {ownStatus}: {ownBody}");
 
         var ownEnvelope = JsonSerializer.Deserialize<WitnessAttestationResponse>(ownBody, JsonOptions)
                           ?? throw new InvalidDataException("The witness returned an empty own-proof response.");
@@ -114,6 +103,7 @@ public sealed class WitnessLiveTests
         var body = string.Empty;
         for (var attempt = 1; attempt <= 3; attempt++)
         {
+            TimeSpan? retryAfter = null;
             try
             {
                 using var response = await http.GetAsync(
@@ -122,17 +112,76 @@ public sealed class WitnessLiveTests
                 body = await response.Content.ReadAsStringAsync(cancellationToken);
                 if (response.IsSuccessStatusCode)
                     return (statusCode, body);
+                if (response.StatusCode == HttpStatusCode.TooManyRequests)
+                    retryAfter = RateLimitWait(response);
             }
             catch (HttpRequestException) when (attempt < 3)
             {
                 // A transient connection failure is retried; the last attempt is allowed to surface.
             }
 
-            if (attempt < 3)
-                await Task.Delay(TimeSpan.FromMilliseconds(500), cancellationToken);
+            if (attempt >= 3)
+                break;
+
+            var wait = retryAfter ?? TimeSpan.FromMilliseconds(500);
+            if (wait > TimeSpan.FromSeconds(60))
+                wait = TimeSpan.FromSeconds(60);
+            await Task.Delay(wait, cancellationToken);
         }
 
         return (statusCode, body);
+    }
+
+    /// <summary>
+    ///     Posts a proof, waiting out a <c>429</c> once instead of failing the smoke test: the witness protects its
+    ///     signing endpoint with a rate limit, so a manual test run must respect the advertised window.
+    /// </summary>
+    private static async Task<(int StatusCode, string Body)> PostWithRetryAsync(
+        HttpClient http,
+        string relativePath,
+        Func<HttpContent> contentFactory,
+        string clientId,
+        CancellationToken cancellationToken)
+    {
+        var statusCode = 0;
+        var body = string.Empty;
+        for (var attempt = 1; attempt <= 2; attempt++)
+        {
+            using var request = new HttpRequestMessage(
+                HttpMethod.Post,
+                new Uri(new Uri(WitnessClient.WitnessServiceUrl), relativePath))
+            {
+                Content = contentFactory()
+            };
+            request.Headers.Add("X-SecRandom-Client-Id", clientId);
+            using var response = await http.SendAsync(request, cancellationToken);
+            statusCode = (int)response.StatusCode;
+            body = await response.Content.ReadAsStringAsync(cancellationToken);
+            if (response.StatusCode != HttpStatusCode.TooManyRequests || attempt == 2)
+                break;
+
+            var wait = RateLimitWait(response);
+            if (wait > TimeSpan.FromSeconds(60))
+                wait = TimeSpan.FromSeconds(60);
+            await Task.Delay(wait, cancellationToken);
+        }
+
+        return (statusCode, body);
+    }
+
+    private static TimeSpan RateLimitWait(HttpResponseMessage response)
+    {
+        var header = response.Headers.RetryAfter;
+        if (header?.Delta is { } delta && delta > TimeSpan.Zero)
+            return delta;
+        if (header?.Date is { } date)
+        {
+            var wait = date - DateTimeOffset.UtcNow;
+            if (wait > TimeSpan.Zero)
+                return wait;
+        }
+
+        return TimeSpan.FromSeconds(10);
     }
 
     /// <summary>

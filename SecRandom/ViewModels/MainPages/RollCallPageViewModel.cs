@@ -977,11 +977,11 @@ public sealed partial class RollCallPageViewModel : ViewModelBase, IDisposable
             // 首项永远是「不使用名单」：它既是"没有任何名单"时的默认值，也是数字范围抽取模式的入口。
             StudentListNames.Add(NoListOption);
 
-            var directory = Utils.GetDirectoryPath("list", "roll_call_list");
-            var realNames = Directory.GetFiles(directory, "*.json")
-                .OrderBy(Path.GetFileName)
-                .Select(file => Path.GetFileNameWithoutExtension(file) ?? string.Empty)
+            // 名册现在存放在 data/list 下的 SQLite 名册库；旧的 *_list/*.json 目录只作为迁移输入。
+            // 继续扫旧目录会让新建的名单永远不出现（下拉框只剩“不使用名单”），所以一律读目录服务。
+            var realNames = _profileCatalogManager.GetStudentListNames()
                 .Where(RosterSelection.IsUsable)
+                .OrderBy(name => name, StringComparer.Ordinal)
                 .ToList();
             foreach (var name in realNames)
                 StudentListNames.Add(name);
@@ -1101,7 +1101,11 @@ public sealed partial class RollCallPageViewModel : ViewModelBase, IDisposable
 
     private FileSystemWatcher CreateStudentListWatcher()
     {
-        var watcher = new FileSystemWatcher(Utils.GetDirectoryPath("list", "roll_call_list"), "*.json")
+        // 名单已改为 data/list 下的 SQLite 名册库，写入时伴随 -wal / -shm。监听该目录并按前缀过滤，
+        // 只有点名名册库的变化才触发刷新；旧的 *_list/*.json 目录不再产生新文件。
+        var directory = Utils.GetDirectoryPath("list");
+        Directory.CreateDirectory(directory);
+        var watcher = new FileSystemWatcher(directory, $"roll_call{Utils.RosterDatabaseExtension}*")
         {
             NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.CreationTime
         };

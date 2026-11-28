@@ -480,6 +480,25 @@ public sealed class DrawProofAttestationService(
 
     private void RecordFailureLocked(ProofAttestationQueueItem item, Exception exception, ProofSubmissionStage stage)
     {
+        if (exception is WitnessRateLimitedException rateLimited)
+        {
+            // Rate limiting is not a submission failure: stay pending and retry inside the window the service
+            // asked for, without spending one of the bounded attempts.
+            var delay = rateLimited.RetryAfter ?? TimeSpan.FromSeconds(30);
+            if (delay < InitialRetryDelay)
+                delay = InitialRetryDelay;
+            if (delay > MaximumRetryDelay)
+                delay = MaximumRetryDelay;
+
+            item.FailedStage = stage;
+            item.LastError = Truncate(exception.Message, MaximumErrorMessageLength);
+            _lastError = item.LastError;
+            item.NextAttemptUtc = DateTimeOffset.UtcNow + delay;
+            logger.LogInformation(
+                "见证服务限流，{Delay} 后重试。ProofPath={ProofPath}", delay, item.Path);
+            return;
+        }
+
         item.Attempts++;
         item.FailedStage = stage;
         item.LastError = Truncate(exception.Message, MaximumErrorMessageLength);

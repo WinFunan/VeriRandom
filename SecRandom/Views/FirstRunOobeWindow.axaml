@@ -164,9 +164,9 @@
 
                 <ScrollViewer IsVisible="{Binding ViewModel.IsFullSetup}">
                     <StackPanel Margin="32" Spacing="16">
-                        <!-- 跨境数据传输须知：暂时隐藏（GlobalConstants.ShowCrossBorderTransferNotice）。
-                             该页仍保留，用于普通模式抽取证明上传的选择；隐藏不等于同意，跨境确认仍由
-                             SectlTrafficPolicy 把关。 -->
+                        <!-- 跨境数据传输须知暂时隐藏（GlobalConstants.ShowCrossBorderTransferNotice）。
+                             只隐藏须知本身；普通模式证明上传的选择仍然可见，且它现在提交到本分支自建的见证服务，
+                             不受 SECTL 出境开关与跨境须知约束，因此不能再随跨境确认置灰。 -->
                         <StackPanel Spacing="16"
                                     IsVisible="{x:Static core:GlobalConstants.ShowCrossBorderTransferNotice}">
                             <TextBlock Text="{x:Static langs:Resources.C_CrossBorderTitle}"
@@ -190,7 +190,6 @@
                                 <TextBlock Text="{x:Static langs:Resources.C_AttestationBody}" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                                 <RadioButton GroupName="OobeAttestationUpload"
-                                             IsEnabled="{Binding ViewModel.IsSectlEgressConsented}"
                                              IsChecked="{Binding ViewModel.AttestationUploadEnabledChoice, Mode=TwoWay}"
                                              Content="{x:Static langs:Resources.O_AttestationOn}" />
                                 <RadioButton GroupName="OobeAttestationUpload"

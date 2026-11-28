@@ -1,6 +1,7 @@
 using System;
 using System.Buffers.Binary;
 using System.IO;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
@@ -44,10 +45,7 @@ public sealed class WitnessClient(
         using var response = await httpClient.SendAsync(request, cancellationToken)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-        {
-            var error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            throw new HttpRequestException($"Witness attestation failed with {(int)response.StatusCode}: {error}", null, response.StatusCode);
-        }
+            throw await CreateWitnessFailureAsync(response, "attestation", cancellationToken).ConfigureAwait(false);
         var envelope = await response.Content.ReadFromJsonAsync<WitnessAttestationResponse>(JsonOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty attestation response.");
         var receipt = VerifyToken<WitnessReceipt>(envelope.Token);
@@ -81,11 +79,7 @@ public sealed class WitnessClient(
         using var response = await httpClient.SendAsync(request, cancellationToken)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-        {
-            var error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            throw new HttpRequestException(
-                $"Own proof anchoring failed with {(int)response.StatusCode}: {error}", null, response.StatusCode);
-        }
+            throw await CreateWitnessFailureAsync(response, "own proof anchoring", cancellationToken).ConfigureAwait(false);
 
         var envelope = await response.Content.ReadFromJsonAsync<WitnessAttestationResponse>(JsonOptions, cancellationToken)
             .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty own-proof response.");
@@ -226,6 +220,60 @@ public sealed class WitnessClient(
     {
         var clientId = deviceUuidStore.GetOrCreate();
         request.Headers.Add("X-SecRandom-Client-Id", clientId.ToString("D"));
+    }
+
+    private static async Task<Exception> CreateWitnessFailureAsync(
+        HttpResponseMessage response,
+        string operation,
+        CancellationToken cancellationToken)
+    {
+        var error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            return new WitnessRateLimitedException(
+                $"Witness {operation} was rate-limited: {error}", ReadRetryAfter(response, error));
+
+        return new HttpRequestException(
+            $"Witness {operation} failed with {(int)response.StatusCode}: {error}", null, response.StatusCode);
+    }
+
+    /// <summary>
+    ///     Reads the wait window a 429 asks for. The header is authoritative; the service may also describe it in
+    ///     the body (<c>retry_after_ms</c>), which is checked as a fallback because the reverse proxy sometimes
+    ///     rewrites headers but never the JSON body.
+    /// </summary>
+    internal static TimeSpan? ReadRetryAfter(HttpResponseMessage response, string body)
+    {
+        var header = response.Headers.RetryAfter;
+        if (header?.Delta is { } delta && delta > TimeSpan.Zero)
+            return delta;
+        if (header?.Date is { } date)
+        {
+            var wait = date - DateTimeOffset.UtcNow;
+            if (wait > TimeSpan.Zero)
+                return wait;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            foreach (var name in new[] { "retry_after_ms", "retryAfterMs", "retry_after", "retryAfter" })
+            {
+                if (!document.RootElement.TryGetProperty(name, out var value)
+                    || value.ValueKind != JsonValueKind.Number
+                    || !value.TryGetDouble(out var number))
+                    continue;
+
+                var milliseconds = name.EndsWith("ms", StringComparison.OrdinalIgnoreCase) ? number : number * 1000;
+                if (milliseconds > 0 && milliseconds <= TimeSpan.FromHours(1).TotalMilliseconds)
+                    return TimeSpan.FromMilliseconds(milliseconds);
+            }
+        }
+        catch (JsonException)
+        {
+            // A non-JSON error body simply means no body-declared window.
+        }
+
+        return null;
     }
 
     internal static T VerifyToken<T>(
@@ -504,4 +552,15 @@ public sealed class WitnessClient(
         (null,
             "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEcoho+hm/avirZMgRdkQak/ZpGuZtZWnXdFjvKTLj+dGa5jfkA7nsEg3H+t/ytDooxHFpWQ0I07u+CtZXgwMbog==")
     ];
+}
+
+/// <summary>
+///     Raised when the witness answers <c>429 Too Many Requests</c>. Rate limiting is not a failed submission:
+///     <see cref="DrawProofAttestationService" /> reschedules from <see cref="RetryAfter" /> without spending one of
+///     its bounded attempts, so a classroom burst can never permanently fail a proof.
+/// </summary>
+public sealed class WitnessRateLimitedException(string message, TimeSpan? retryAfter)
+    : HttpRequestException(message, null, HttpStatusCode.TooManyRequests)
+{
+    public TimeSpan? RetryAfter { get; } = retryAfter;
 }

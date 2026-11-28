@@ -2561,3 +2561,46 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 - `WitnessReceiptKeySelectionTests` 4/4 通过。
 - `WitnessLiveTests` 在 `VERIRANDOM_WITNESS_LIVE=1` 下对真实服务通过：普通证明被接受为 `genesis` 链头，参考节点被接受为 `server-own-anchor`，回执字段与本地证明一致，`/v1/keys` 与内置公钥一致，`/v1/chains/{clientId}` 返回的两条链头哈希与本次提交相同（连续 3 次运行均通过）。
 - 本机 Windows CNG 无法导入 P-256 SPKI（仓库既有 “EC unavailable” 基线），因此冒烟测试在本机退化为“读取回执载荷但不验签”；在 CNG 正常的机器上仍走 `VerifyToken` 完整验签路径。
+
+---
+
+## 88. 修复建名单后主界面只显示“不使用名单”、OOBE 证明上传无法勾选，并接住见证服务限流
+
+### 症状
+
+- 在名单管理里新建点名名单后，主界面下拉框仍只有“不使用名单”，名单无法被选中使用。
+- 首次设置的证明上传页里“提交”单选按钮是灰的，用户只能选“不提交”。
+- 见证服务增加了签名接口限流；一旦被限流，普通证明提交会被当作一次失败尝试，可能耗尽重试上限。
+
+### 原因
+
+- 名单自 v3.2.0 并入后存放在 `data/list/roll_call.srl`（`ProfileRosterDatabase`），但 `RollCallPageViewModel.RefreshLists()` 仍扫描 `data/list/roll_call_list/*.json`。新格式创建的名单在旧目录里没有文件，`realNames` 永远为空，于是 `hasDrawable = false` 且下拉框只剩首项。同日发现名单/历史仍被 `SecRandom/AGENTS.md` 描述为 JSON 文件，属于合并遗留。
+- OOBE 的“提交”单选按钮绑定了 `IsSectlEgressConsented`（`AcceptedSecRandomServices && AcceptedCrossBorderTransfer`）。跨境须知被 `ShowCrossBorderTransferNotice=false` 隐藏后该值恒为 false，选项永久禁用；而普通证明早已改投本分支自建见证服务，不应再受 SECTL 同意约束。
+- `WitnessClient` 把 429 当作普通 `HttpRequestException` 抛出，`DrawProofAttestationService.RecordFailureLocked` 会 `Attempts++` 并在 6 次后把队列项置为 Failed。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/ViewModels/MainPages/RollCallPageViewModel.cs` | 下拉框改读 `_profileCatalogManager.GetStudentListNames()`（SQLite 名册库），只做排序与 `RosterSelection.IsUsable` 过滤；不再扫描旧 JSON 目录。`CreateStudentListWatcher()` 改为监听 `data/list` 目录、过滤 `roll_call.srl*`（含 `-wal`/`-shm`），不再监听旧目录的 `*.json` |
+| `SecRandom/Views/FirstRunOobeWindow.axaml` | “提交”单选按钮移除 `IsEnabled="{Binding ViewModel.IsSectlEgressConsented}"`；跨境须知仍单独隐藏，证明上传选择始终可选 |
+| `SecRandom/ViewModels/FirstRunOobeViewModel.cs` | 删除仅供该绑定使用的 `IsSectlEgressConsented`；`NotifyEgressConsentChanged` 重命名为 `NotifyCanContinueChanged`，只通知 `CanContinue` |
+| `SecRandom/Services/Verification/WitnessClient.cs` | 新增 `WitnessRateLimitedException`（`HttpStatusCode.TooManyRequests` + `RetryAfter`）；`AttestAsync`/`AttestOwnAsync` 失败改为 `CreateWitnessFailureAsync`，429 读取 `Retry-After` 头，头缺失再读响应体 `retry_after_ms`/`retry_after` |
+| `SecRandom/Services/Verification/DrawProofAttestationService.cs` | `RecordFailureLocked` 遇到限流异常时不增加 `Attempts`、不置 Failed，只按服务给的窗口（缺省 30s，限制在 5s–15min）改 `NextAttemptUtc`，队列项保持 Pending |
+| `SecRandom.Core.Tests/WitnessLiveTests.cs` | POST 遇到 429 按 `Retry-After` 等待后重试一次（上限 60s）；GET 重试也优先使用该窗口 |
+| `SecRandom.Core.Tests/WitnessRateLimitTests.cs`（新增） | 钉住 `Retry-After` 头解析、响应体毫秒窗口解析、不可用响应体时不猜测 |
+| `SecRandom.Core.Tests/RosterListRefreshSourceTests.cs`（新增） | 结构回归：点名页面必须从目录服务取名、不得再出现旧 JSON 目录扫描与旧 `*.json` watcher |
+| `SecRandom/AGENTS.md`、`SecRandom.Core/AGENTS.md` | 把“名单/历史是 JSON 文件”的过期描述改为 SQLite 名册库与历史库，并写明下拉框只能通过 `IProfileCatalogManager.Get*ListNames()` 取名 |
+
+### 边界
+
+- 限流不是提交失败：被限流的队列项不消耗 6 次尝试额度，避免课堂连续抽取时因短时限流把证明永久判死；仍按服务窗口重试，不会立刻重放。
+- 证明上传的开关仍由用户显式选择（`AttestationUpload`，`Unset` 不上传）；本次只是不再拿 SECTL 同意去禁用该选择。
+- 名单下拉框的修复只改读取来源，不改 `IProfileService` 的活动档案切换规则；旧 JSON 目录仍作为迁移输入由 `ProfileRosterDatabase` 首次导入处理。
+- `data/list` 目录在创建 watcher 前会 `Directory.CreateDirectory`，避免全新数据根下 watcher 构造抛异常。
+
+### 验证
+
+- `SecRandom.Desktop` 与 `SecRandom.Core.Tests` 构建 0 错误。
+- `WitnessRateLimitTests` + `WitnessReceiptKeySelectionTests` + `RosterListRefreshSourceTests` 全部通过（16/16 中的新增 7 条）。
+- `WitnessLiveTests` 在 `VERIRANDOM_WITNESS_LIVE=1` 下通过一次（未触发限流）。
