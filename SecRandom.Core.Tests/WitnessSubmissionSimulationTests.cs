@@ -5,10 +5,12 @@ using Microsoft.Extensions.Logging.Abstractions;
 using SecRandom.Core.Enums.Configs;
 using SecRandom.Core.Services;
 using SecRandom.Core.Services.Config;
+using SecRandom.Core.Services.Orchestration;
 using SecRandom.Core.Services.Verification;
 using SecRandom.Services.Config;
 using SecRandom.Services.Verification;
 using SecRandom.Shared;
+using SecRandom.Shared.Models.Profile;
 using SecRandom.Shared.Models.Verification;
 
 namespace SecRandom.Core.Tests;
@@ -128,6 +130,38 @@ public sealed class WitnessSubmissionSimulationTests : IDisposable
         var exporter = provider.GetRequiredService<DrawProofExportService>();
         Assert.True(exporter.TryRead(path, out var saved));
         Assert.True(WitnessClient.TryValidateStoredReceipt(saved!, witness.ReceiptKeyRing, out _));
+    }
+
+    [Fact]
+    public async Task AnOrchestratedProofIsSubmittedAndPersistedLikeAnyOtherProof()
+    {
+        using var provider = CreateProvider();
+        var (witness, handler) = CreateWitness(provider, SimulatedWitnessBehaviour.Success);
+        var service = CreateService(provider, witness);
+
+        var input = OrchestrationVerification.CreateStudentInput(
+            [
+                new Student { RecordId = Guid.NewGuid(), Id = "1", Name = "甲" },
+                new Student { RecordId = Guid.NewGuid(), Id = "2", Name = "乙" }
+            ],
+            round: 1,
+            roundCount: 1);
+        var proof = TestProofFactory.CreateProof(input);
+        var path = PathFor("simulation-orchestrated.srproof.json");
+        Export(provider, path, proof);
+        service.Request(proof, path);
+
+        var status = await service.RetryNowAsync(TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, handler.AttestCalls);
+        Assert.Equal(0, status.PendingCount);
+        Assert.Equal(0, status.FailedCount);
+        Assert.False(status.HasIssues);
+
+        var exporter = provider.GetRequiredService<DrawProofExportService>();
+        Assert.True(exporter.TryRead(path, out var saved));
+        Assert.True(WitnessClient.TryValidateStoredReceipt(saved!, witness.ReceiptKeyRing, out var receipt));
+        Assert.Equal(proof.ProofId, receipt!.ProofId);
     }
 
     private const string TestWitnessKeyId = "test-witness";

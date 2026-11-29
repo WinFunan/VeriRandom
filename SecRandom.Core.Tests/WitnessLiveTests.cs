@@ -6,8 +6,10 @@ using System.Text.Json.Serialization;
 using SecRandom.Core.Models.Verification;
 using SecRandom.Core.Services.Draw;
 using SecRandom.Core.Services.Security.Fido2;
+using SecRandom.Core.Services.Orchestration;
 using SecRandom.Core.Services.Verification;
 using SecRandom.Services.Verification;
+using SecRandom.Shared.Models.Profile;
 using SecRandom.Shared.Models.Verification;
 
 namespace SecRandom.Core.Tests;
@@ -93,6 +95,37 @@ public sealed class WitnessLiveTests
     ///     answers a keep-alive request with a stale IIS 403 for a path that works on the next connection, so
     ///     a single flake must not turn the smoke test red; a persistent failure still fails the assertion.
     /// </summary>
+    [Fact]
+    public async Task AttestsAnOrchestratedProofAgainstTheLiveService()
+    {
+        if (Environment.GetEnvironmentVariable("VERIRANDOM_WITNESS_LIVE") != "1")
+            Assert.Skip("Set VERIRANDOM_WITNESS_LIVE=1 to run the live witness smoke test.");
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var input = OrchestrationVerification.CreateStudentInput(
+            [
+                new Student { RecordId = Guid.NewGuid(), Id = "1", Name = "甲" },
+                new Student { RecordId = Guid.NewGuid(), Id = "2", Name = "乙" }
+            ],
+            round: 1,
+            roundCount: 1);
+        var proof = TestProofFactory.CreateProof(input);
+        var clientId = Guid.NewGuid().ToString("D");
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+
+        var (status, body) = await PostWithRetryAsync(
+            http, "v1/proofs/attest",
+            () => JsonContent.Create(proof, options: JsonOptions), clientId, cancellationToken);
+        Assert.True(status is >= 200 and < 300, $"witness returned {status}: {body}");
+
+        var envelope = JsonSerializer.Deserialize<WitnessAttestationResponse>(body, JsonOptions)
+                       ?? throw new InvalidDataException("The witness returned an empty attestation response.");
+        var receipt = ReadReceipt(envelope.Token);
+        Assert.Equal(proof.ProofId, receipt.ProofId);
+        Assert.Equal(WitnessClient.ComputeAttestedProofHash(proof), receipt.ProofHash);
+        Assert.Equal("genesis", envelope.Chain!.Status);
+    }
+
     private static async Task<(int StatusCode, string Body)> GetWithRetryAsync(
         HttpClient http,
         string relativePath,

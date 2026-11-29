@@ -31,7 +31,8 @@ public sealed record ProofReplayNode(
     byte[] Payload,
     string AuditPayloadBase64,
     string? DecodeError,
-    ProofConsistencyReport Consistency)
+    ProofConsistencyReport Consistency,
+    bool IsOrchestrated)
 {
     /// <summary>Formal notarization stores a zero seed, so only an ordinary proof can be replayed from its file.</summary>
     public bool CanReplay => DecodeError is null && Mode == VerificationProofMode.OfflineReproducible;
@@ -468,6 +469,7 @@ public sealed class ProofReplayFileService(
         var kind = VerificationDrawKind.Student;
         var candidateCount = 0;
         var winnerCount = proof.Result.WinnerRecordIds.Count;
+        var isOrchestrated = false;
 
         if (payload is null)
         {
@@ -478,6 +480,7 @@ public sealed class ProofReplayFileService(
             kind = input.Kind;
             candidateCount = input.Candidates.Count;
             winnerCount = recorded.Winners.Count;
+            isOrchestrated = input.SamplingMode == VerificationSamplingMode.SequentialOrder;
         }
         else
         {
@@ -499,7 +502,8 @@ public sealed class ProofReplayFileService(
             payload ?? [],
             proof.AuditPayload,
             decodeError,
-            ProofConsistency.Check(proof, gateEvidenceExporter.TryReadForUpPath(path)));
+            ProofConsistency.Check(proof, gateEvidenceExporter.TryReadForUpPath(path)),
+            isOrchestrated);
     }
 
     /// <summary>

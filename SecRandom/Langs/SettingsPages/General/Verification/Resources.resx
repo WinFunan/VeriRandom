@@ -367,4 +367,12 @@
   <data name="M_ProofPlaybackInvalid" xml:space="preserve"><value>该证明无法在本地重放</value></data>
   <data name="S_ProofPlaybackVerified" xml:space="preserve"><value>本地重放一致</value></data>
   <data name="S_ProofPlaybackUnverified" xml:space="preserve"><value>本地重放失败</value></data>
+  <data name="M_OrchestratedReplayTitle" xml:space="preserve"><value>编排抽取：这不是随机抽取</value></data>
+  <data name="M_OrchestratedReplayBody" xml:space="preserve"><value>这份证明记录的是一次「编排抽取」：中奖顺序在抽取前就已按排定顺序确定，程序没有也不会随机决定谁被选中。
+
+它只能证明「记录下来的结果与当时排定的顺序一致，且事后没有被改动」；它不能证明这次抽取公平、随机，也不能证明候选名单本身完整或未经筛选。即使它带有服务端回执，回执也只覆盖这份记录，不改变「结果由人安排」这一性质。</value></data>
+  <data name="M_OrchestratedReplayContinue" xml:space="preserve"><value>我已了解，仍然查看结果</value></data>
+  <data name="M_OrchestratedReplayInline" xml:space="preserve"><value>编排抽取：结果由事先排定的顺序决定，不是随机抽取；本证明只核对记录与排定顺序一致，不代表抽取公平。</value></data>
+  <data name="M_OrchestratedTrustNote" xml:space="preserve"><value>注意：这是编排抽取，证明与回执只核对「记录未变、与排定顺序一致」，不代表随机或公平。</value></data>
+  <data name="M_ProofDetail_SamplingOrchestrated" xml:space="preserve"><value>按编排顺序（非随机）</value></data>
 </root>

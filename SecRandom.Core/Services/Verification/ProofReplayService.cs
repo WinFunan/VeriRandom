@@ -60,19 +60,23 @@ public static class ProofReplayService
         VerificationProofMode mode,
         string engineVersion)
     {
-        // Replaying with a different kernel than the one that drew would compare two different algorithms.
-        if (!string.Equals(engineVersion, VerificationWireCodec.AlgorithmEngineVersion, StringComparison.Ordinal))
-        {
-            return new ProofReplayReport(
-                ProofReplayStatus.UnsupportedFormat, [], [],
-                $"engine version {engineVersion} != {VerificationWireCodec.AlgorithmEngineVersion}");
-        }
-
         if (!VerificationWireCodec.TryDecodeProofPayload(payload, out var input, out var seed, out var recorded))
             return new ProofReplayReport(ProofReplayStatus.UnsupportedFormat, [], [], "payload could not be decoded");
 
+        // Formal notarization keeps its entropy in the server's signed lock, so there is nothing local to replay.
         if (mode == VerificationProofMode.OnlineWitnessed)
             return new ProofReplayReport(ProofReplayStatus.NoLocalSeed, recorded.Winners, [], null);
+
+        // The engine version follows the recorded sampling mode (3.5.0 sampled, 3.6.0 orchestrated, 3.7.0 group
+        // uniform). Replaying with a different kernel generation than the one that drew would compare two different
+        // algorithms; accepting only one constant made every orchestrated proof un-replayable.
+        var expectedEngineVersion = VerificationWireCodec.GetEngineVersion(input.SamplingMode);
+        if (!string.Equals(engineVersion, expectedEngineVersion, StringComparison.Ordinal))
+        {
+            return new ProofReplayReport(
+                ProofReplayStatus.UnsupportedFormat, [], [],
+                $"engine version {engineVersion} != {expectedEngineVersion}");
+        }
 
         try
         {

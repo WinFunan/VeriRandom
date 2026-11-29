@@ -1,7 +1,6 @@
 using System.Text;
 using SecRandom.Core.Models.Verification;
 using SecRandom.Core.Services.Draw;
-using SecRandom.Core.Services.Security.Fido2;
 using SecRandom.Core.Services.Verification;
 using SecRandom.Services.Verification;
 using SecRandom.Shared.Models.Verification;
@@ -9,16 +8,19 @@ using SecRandom.Shared.Models.Verification;
 namespace SecRandom.Core.Tests;
 
 /// <summary>
-///     Builds a production-shaped ordinary proof (v2 format, the application's engine version, a local chain
-///     node) so submission tests exercise the same bytes a real draw writes instead of a hand-written stub.
+///     Builds a production-shaped proof (v2 format, the engine version that belongs to the recorded sampling mode,
+///     a local chain node) so submission and replay tests exercise the same bytes a real draw writes instead of a
+///     hand-written stub.
 /// </summary>
 internal static class TestProofFactory
 {
-    internal static DrawProof CreateOrdinaryProof()
+    internal static DrawProof CreateOrdinaryProof() => CreateProof(CreateOrdinaryInput());
+
+    internal static VerificationDrawInput CreateOrdinaryInput()
     {
         var audit = Encoding.UTF8.GetBytes(
             """{"format":"secrandom-anonymous-audit/v2","operation":"roll-call","requestedCount":1,"candidateCount":3}""");
-        var input = new VerificationDrawInput
+        return new VerificationDrawInput
         {
             Kind = VerificationDrawKind.Student,
             SamplingMode = VerificationSamplingMode.HistoryBalancedWeighted,
@@ -32,21 +34,25 @@ internal static class TestProofFactory
             ],
             AuditPayload = audit
         };
+    }
 
+    internal static DrawProof CreateProof(VerificationDrawInput input, string format = DrawProof.FormatV2)
+    {
         var seed = Enumerable.Range(0, 32).Select(value => (byte)value).ToArray();
         var drawn = new ManagedVerificationKernel().Draw(input, seed);
         var payload = VerificationWireCodec.EncodeProofPayload(input, seed, drawn.Winners);
         var proof = new DrawProof
         {
-            Format = "secrandom-draw-proof/v2",
+            Format = format,
             ProofId = Guid.NewGuid(),
             Mode = VerificationProofMode.OfflineReproducible,
             CreatedAtUtc = DateTimeOffset.UtcNow,
             AlgorithmId = VerificationWireCodec.GetAlgorithmId(input.AlgorithmProfile),
-            AlgorithmEngineVersion = VerificationWireCodec.AlgorithmEngineVersion,
-            InputHash = Base64Url.Encode(VerificationWireCodec.ComputeInputHash(input)),
-            Payload = Base64Url.Encode(payload),
-            AuditPayload = Base64Url.Encode(input.AuditPayload),
+            // The engine version follows the sampling mode (3.5.0 sampled, 3.6.0 orchestrated, 3.7.0 group uniform).
+            AlgorithmEngineVersion = VerificationWireCodec.GetEngineVersion(input.SamplingMode),
+            InputHash = WitnessClient.ToBase64Url(VerificationWireCodec.ComputeInputHash(input)),
+            Payload = WitnessClient.ToBase64Url(payload),
+            AuditPayload = WitnessClient.ToBase64Url(input.AuditPayload),
             Result = new DrawProofResult
             {
                 WinnerRecordIds = drawn.Winners.Select(winner => winner.RecordId).ToArray()

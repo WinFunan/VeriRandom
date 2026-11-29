@@ -2671,3 +2671,41 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 ### 验证
 
 - `SecRandom.Desktop` 构建 0 错误（含 XAML 编译）。
+
+---
+
+## 91. 编排抽取与证明的冲突：引擎版本写错导致无法存证；回放必须声明其非随机性质
+
+### 冲突结论
+
+编排抽取**会**生成证明，而且回放是"成功"的，但这正是危险点：证明只能说明"记录的结果与排定的顺序一致、事后未改"，不说明抽取公平或随机。检查中同时发现一个真实缺陷：
+
+- `VerificationDrawCoordinator.CreateProof` 对所有抽签方式都写入 `VerificationWireCodec.AlgorithmEngineVersion`（3.5.0），而编排抽取使用 `SequentialOrder`，存证服务要求该方式的引擎版本为 **3.6.0**（`OrchestratedAlgorithmEngineVersion`）。结果是：本地回放正常，**提交到存证服务却总是 `algorithm_engine_mismatch`**。
+- 本地 `ProofReplayService` 同样只接受 3.5.0，等于本地能回放、服务端不认，两个"验证"给出相反结论。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/Services/Verification/VerificationDrawCoordinator.cs` | `CreateProof` 的 `AlgorithmEngineVersion` 改为 `VerificationWireCodec.GetEngineVersion(input.SamplingMode)`（3.5.0 普通 / 3.6.0 编排 / 3.7.0 分组均匀） |
+| `SecRandom.Core/Services/Verification/ProofReplayService.cs` | 先解码再判定：正式公证仍返回 `NoLocalSeed`；其它证明按解码出的抽样方式计算期望引擎版本，只有与记录一致才回放，编排证明因此可以本地回放且不再被误判为"不支持" |
+| `SecRandom.Core/Services/Verification/ProofConsistency.cs` | `InputHashCheckable` 同样按抽样方式对应的引擎版本判断，编排/分组均匀证明不再被当成"旧引擎"而跳过输入承诺核对 |
+| `SecRandom/Services/Verification/ProofReplayFileService.cs` | `ProofReplayNode` 新增 `IsOrchestrated`（解码后的 `SamplingMode == SequentialOrder`） |
+| `SecRandom/Views/Verification/ProofReplayView.axaml.cs` | 选中编排证明时在详情行常驻警告；点击"回放"先弹出模态说明，取消则不显示结果；证明详情顶部、可信度评估结果也追加同一警告；抽样方式显示为"按编排顺序（非随机）" |
+| `SecRandom/Langs/SettingsPages/General/Verification/Resources*.resx` + designer | 三语新增 6 个键：弹窗标题/正文/继续按钮、常驻警告、可信度提示、编排抽样标签 |
+| `SecRandom.Core.Tests/OrchestrationProofTests.cs`（新增） | 5 条：审计声明 `repeatMode=orchestrated` 且 `fairDraw=false`；引擎版本为 3.6.0；按 3.6.0 可本地回放；按 3.5.0 必须被拒绝（钉住本次冲突）；编排证明仍通过输入承诺自检 |
+| `SecRandom.Core.Tests/TestWitnessAuthority.cs` | 模拟服务端补充引擎版本校验（与真实服务一致），否则模拟会掩盖这次冲突 |
+| `SecRandom.Core.Tests/WitnessSubmissionSimulationTests.cs` | 新增编排证明的完整提交模拟：提交、回执验签、落盘、状态全部通过 |
+
+### 边界
+
+- 编排证明现在是**合法可存证**的记录，但它的含义被明确限定：只证明"排定顺序与记录未被事后改动"。回执不改变这点，回放成功也不改变这点。
+- 回放前的模态说明是强制门槛：取消即不展示回放结果，避免"复现成功"被读成"公平性通过"。
+- 正式公证不支持编排抽取（协调器原本就拒绝），本次未改变。
+- **v3.2.0-Mu.1 已发布**：本节的改动进入下一个版本（ChangeLog 新增 `v3.2.0-Mu.2` 段），不修改已发布的 `v3.2.0-Mu.1` 条目；`metadata.yaml` 的 release 标签在真正发布下一版前保持指向已发布的 `v3.2.0-Mu.1`。
+
+### 验证
+
+- `SecRandom.Desktop` 与 `SecRandom.Core.Tests` 构建 0 错误。
+- `OrchestrationProofTests` 5/5、`WitnessSubmissionSimulationTests` 4/4（含编排提交）通过。
+- 全量测试回归结果见提交说明。

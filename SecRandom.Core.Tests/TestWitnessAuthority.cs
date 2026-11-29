@@ -119,6 +119,16 @@ internal sealed class SimulatedWitnessHandler(TestWitnessAuthority authority, Si
                 WitnessClient.FromBase64Url(proof.Payload), out var input, out var seed, out var recorded))
             return Json(HttpStatusCode.BadRequest, new { error = "payload_undecodable" });
 
+        // Mirror the real service: the engine version must match the sampling mode it committed (3.5.0 sampled,
+        // 3.6.0 orchestrated, 3.7.0 group uniform).
+        var expectedEngine = VerificationWireCodec.GetEngineVersion(input.SamplingMode);
+        if (!string.Equals(proof.AlgorithmEngineVersion, expectedEngine, StringComparison.Ordinal))
+            return Json(HttpStatusCode.BadRequest, new
+            {
+                error = "algorithm_engine_mismatch",
+                detail = $"sampling mode {input.SamplingMode} requires engine version {expectedEngine}"
+            });
+
         var replayed = new ManagedVerificationKernel().Draw(input, seed);
         if (!recorded.Winners.Select(winner => winner.RecordId)
                 .SequenceEqual(replayed.Winners.Select(winner => winner.RecordId)))

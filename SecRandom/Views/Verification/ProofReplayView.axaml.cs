@@ -133,6 +133,18 @@ public sealed partial class ProofReplayView : ViewBase
             Margin = new Thickness(0, 0, 0, 8)
         });
 
+        if (details.Audit?.Fairness?.RepeatMode == "orchestrated")
+        {
+            rows.Children.Add(new TextBlock
+            {
+                Text = LR.M_OrchestratedReplayInline,
+                FontSize = 12,
+                FontWeight = Avalonia.Media.FontWeight.SemiBold,
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 0, 8)
+            });
+        }
+
         void AddRow(string label, string? value)
         {
             if (string.IsNullOrWhiteSpace(value))
@@ -159,7 +171,9 @@ public sealed partial class ProofReplayView : ViewBase
         AddRow(LR.C_ProofDetail_PoolRule, fairness?.AlgorithmProfile);
         AddRow(LR.C_ProofDetail_Sampling, fairness is null
             ? null
-            : fairness.FairDraw ? LR.M_ProofDetail_SamplingFair : LR.M_ProofDetail_SamplingUniform);
+            : fairness.RepeatMode == "orchestrated"
+                ? LR.M_ProofDetail_SamplingOrchestrated
+                : fairness.FairDraw ? LR.M_ProofDetail_SamplingFair : LR.M_ProofDetail_SamplingUniform);
         AddRow(LR.C_ProofDetail_Count, details.RequestedCount.ToString(CultureInfo.InvariantCulture));
         AddRow(LR.C_ProofDetail_Candidates, details.CandidateCount.ToString(CultureInfo.InvariantCulture));
 
@@ -446,6 +460,9 @@ public sealed partial class ProofReplayView : ViewBase
             + Environment.NewLine
             + $"{LR.C_ProofDetail_SelfCheck}：{SelfCheckText(node.Consistency)}";
 
+        if (node.IsOrchestrated)
+            SelectedDetailText.Text += Environment.NewLine + LR.M_OrchestratedReplayInline;
+
         ReplayButton.IsEnabled = node.CanReplay;
         UseCurrentRosterButton.IsEnabled = true;
         ReplayStatusText.Text = string.Empty;
@@ -667,9 +684,40 @@ public sealed partial class ProofReplayView : ViewBase
             roster.Names.Count);
     }
 
-    private void Replay_OnClick(object? sender, RoutedEventArgs e)
+    /// <summary>
+    ///     Explains an orchestrated proof before its replay result is shown. The replay is expected to "succeed" because
+    ///     the recorded order is the commitment; without this gate that success reads as a fairness verdict.
+    /// </summary>
+    private async Task<bool> ConfirmOrchestratedReplayAsync()
+    {
+        if (TopLevel.GetTopLevel(this) is not { } topLevel)
+            return true;
+
+        var dialog = new FAContentDialog
+        {
+            Title = LR.M_OrchestratedReplayTitle,
+            Content = new SelectableTextBlock
+            {
+                Text = LR.M_OrchestratedReplayBody,
+                TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+                MaxWidth = 520
+            },
+            PrimaryButtonText = LR.M_OrchestratedReplayContinue,
+            CloseButtonText = LR.C_ProofReplay_Cancel,
+            DefaultButton = FAContentDialogButton.Close
+        };
+
+        return await dialog.ShowAsync(topLevel) == FAContentDialogResult.Primary;
+    }
+
+    private async void Replay_OnClick(object? sender, RoutedEventArgs e)
     {
         if (_selected is not { } node)
+            return;
+
+        // A pre-arranged order replays "successfully" by definition, so the user has to be told what that does and does
+        // not prove before any result is shown.
+        if (node.IsOrchestrated && !await ConfirmOrchestratedReplayAsync())
             return;
 
         var outcome = _replayService.Replay(node, _roster);
@@ -731,6 +779,10 @@ public sealed partial class ProofReplayView : ViewBase
 
         var report = _replayService.AssessTrust(node, trusted, ReadWitnessTime(), SelectedWitnessConfidence());
         var note = SignatureNoteText(node);
+        if (node.IsOrchestrated)
+            note = note.Length == 0
+                ? LR.M_OrchestratedTrustNote
+                : note + Environment.NewLine + LR.M_OrchestratedTrustNote;
         TrustResultText.Text = note.Length == 0
             ? FormatTrustReport(report)
             : FormatTrustReport(report) + Environment.NewLine + note;

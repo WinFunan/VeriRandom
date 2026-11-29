@@ -759,4 +759,12 @@ It prevents replacement of local draw code, random seeds, or result files during
   <data name="C_ProofPlaybackGroupAlgorithm">
     <value>Uniform groups, uniform members</value>
   </data>
+  <data name="M_OrchestratedReplayTitle" xml:space="preserve"><value>Orchestrated draw: this is not a random draw</value></data>
+  <data name="M_OrchestratedReplayBody" xml:space="preserve"><value>This proof records an &quot;orchestrated draw&quot;: the winning order was fixed in advance, and neither the program nor its randomness chose who was selected.
+
+It can only show that the recorded result matches the order arranged at the time and was not changed afterwards. It cannot show that the draw was fair or random, nor that the roster itself was complete or unfiltered. A server receipt, if present, covers only this record; it does not make an arranged result random.</value></data>
+  <data name="M_OrchestratedReplayContinue" xml:space="preserve"><value>I understand, show the result</value></data>
+  <data name="M_OrchestratedReplayInline" xml:space="preserve"><value>Orchestrated draw: the order was arranged in advance, not drawn at random; this proof only shows the record still matches that order, not that the draw was fair.</value></data>
+  <data name="M_OrchestratedTrustNote" xml:space="preserve"><value>Note: this is an orchestrated draw. The proof and any receipt only show the record is unchanged and matches the arranged order; they do not show randomness or fairness.</value></data>
+  <data name="M_ProofDetail_SamplingOrchestrated" xml:space="preserve"><value>Arranged order (not random)</value></data>
 </root>

@@ -759,4 +759,12 @@
   <data name="C_ProofPlaybackGroupAlgorithm">
     <value>グループ均等、メンバー均等</value>
   </data>
+  <data name="M_OrchestratedReplayTitle" xml:space="preserve"><value>編成抽選：これはランダム抽選ではありません</value></data>
+  <data name="M_OrchestratedReplayBody" xml:space="preserve"><value>この証明は「編成抽選」の記録です。当選順は抽選前にあらかじめ決められており、プログラムや乱数が誰を選ぶかを決めたものではありません。
+
+証明できるのは「記録された結果が当時の並び順と一致し、その後変更されていない」ことだけです。抽選が公平・ランダムであったことや、名簿自体が完全で絞り込みされていないことは証明できません。サーバー受領証があっても、それはこの記録だけを対象とするもので、人が決めた結果であるという性質は変わりません。</value></data>
+  <data name="M_OrchestratedReplayContinue" xml:space="preserve"><value>理解しました。結果を表示</value></data>
+  <data name="M_OrchestratedReplayInline" xml:space="preserve"><value>編成抽選：結果は事前に決めた順序によるもので、ランダム抽選ではありません。この証明は記録がその順序と一致することだけを示し、公平性を示すものではありません。</value></data>
+  <data name="M_OrchestratedTrustNote" xml:space="preserve"><value>注意：これは編成抽選です。証明と受領証は「記録が変わっておらず、決めた順序と一致する」ことだけを示し、ランダム性や公平性を示すものではありません。</value></data>
+  <data name="M_ProofDetail_SamplingOrchestrated" xml:space="preserve"><value>編成順（ランダムではない）</value></data>
 </root>

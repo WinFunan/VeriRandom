@@ -96,10 +96,12 @@ public static class ProofConsistency
         var issues = new List<ProofConsistencyIssue>();
 
         // The commitment was written as base64url of the input hash; recompute it from the bytes the file actually
-        // carries rather than trusting the stored string.
+        // carries rather than trusting the stored string. The engine version follows the recorded sampling mode, so
+        // an orchestrated (3.6.0) or group-uniform (3.7.0) proof is a current-format record too — comparing against
+        // one constant reported every one of them as an old engine and skipped the check.
         var checkable = string.Equals(
             proof.AlgorithmEngineVersion,
-            VerificationWireCodec.AlgorithmEngineVersion,
+            VerificationWireCodec.GetEngineVersion(input.SamplingMode),
             StringComparison.Ordinal);
 
         var inputHashVerified = false;

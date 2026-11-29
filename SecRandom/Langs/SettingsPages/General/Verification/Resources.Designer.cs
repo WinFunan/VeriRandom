@@ -186,6 +186,12 @@ public partial class Resources
     public static string M_ProofDetail_ModeOnline => Get(nameof(M_ProofDetail_ModeOnline));
     public static string M_ProofDetail_SamplingFair => Get(nameof(M_ProofDetail_SamplingFair));
     public static string M_ProofDetail_SamplingUniform => Get(nameof(M_ProofDetail_SamplingUniform));
+    public static string M_ProofDetail_SamplingOrchestrated => Get(nameof(M_ProofDetail_SamplingOrchestrated));
+    public static string M_OrchestratedReplayTitle => Get(nameof(M_OrchestratedReplayTitle));
+    public static string M_OrchestratedReplayBody => Get(nameof(M_OrchestratedReplayBody));
+    public static string M_OrchestratedReplayContinue => Get(nameof(M_OrchestratedReplayContinue));
+    public static string M_OrchestratedReplayInline => Get(nameof(M_OrchestratedReplayInline));
+    public static string M_OrchestratedTrustNote => Get(nameof(M_OrchestratedTrustNote));
     public static string M_ProofDetail_GapAppliedFormat => Get(nameof(M_ProofDetail_GapAppliedFormat));
     public static string M_ProofDetail_GapNotApplied => Get(nameof(M_ProofDetail_GapNotApplied));
     public static string M_ProofDetail_ReceiptPresent => Get(nameof(M_ProofDetail_ReceiptPresent));

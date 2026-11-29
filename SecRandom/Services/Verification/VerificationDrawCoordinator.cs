@@ -435,7 +435,10 @@ public sealed class VerificationDrawCoordinator(
             ParentProofId = parentProofId,
             Mode = mode,
             AlgorithmId = VerificationWireCodec.GetAlgorithmId(input.AlgorithmProfile),
-            AlgorithmEngineVersion = VerificationWireCodec.AlgorithmEngineVersion,
+            // The engine version belongs to the sampling mode: an orchestrated (sequential-order) proof is a 3.6.0
+            // record and the witness rejects it as 3.5.0. A single constant here made orchestration attestation
+            // impossible even though the proof itself replays.
+            AlgorithmEngineVersion = VerificationWireCodec.GetEngineVersion(input.SamplingMode),
             InputHash = WitnessClient.ToBase64Url(inputHash),
             Payload = WitnessClient.ToBase64Url(payload),
             AuditPayload = WitnessClient.ToBase64Url(input.AuditPayload),
