@@ -2709,3 +2709,35 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 - `SecRandom.Desktop` 与 `SecRandom.Core.Tests` 构建 0 错误。
 - `OrchestrationProofTests` 5/5、`WitnessSubmissionSimulationTests` 4/4（含编排提交）通过。
 - 全量测试回归结果见提交说明。
+
+---
+
+## 92. 证明重放：批量评估改为后台执行并限制条数
+
+### 症状
+
+证明数量一多，点击「评估全部」后窗口长时间无响应，看起来像卡死。
+
+### 原因
+
+`ProofReplayView.AssessAll_OnClick` 在 UI 线程上同步遍历整条链；每条又要重新读取证明文件与参考证明、校验时间戳并计算评分，于是节点越多，界面冻结越久。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/Views/Verification/ProofReplayView.axaml` | 批量评估前增加「最多」数值框（`AssessLimitBox`，默认 200，范围 1–100000，带说明提示）；按钮文案改为「批量评估」 |
+| `SecRandom/Views/Verification/ProofReplayView.axaml.cs` | `AssessAll_OnClick` 改为 `async`：按链尾（最新）截取最多 N 条；每条评分放到 `Task.Run` 执行，UI 线程只更新进度与单个节点分数；评估期间禁用相关按钮与上限框，结束后恢复；失败时显示中断原因 |
+| `SecRandom/Langs/SettingsPages/General/Verification/Resources*.resx` + designer | 三语新增上限标签/提示、评估进度、受限完成、中断提示，并把 `C_ProofReplay_AssessAll` 的文案改为「批量评估」 |
+
+### 边界
+
+- 限制取的是**最新 N 条**（链尾），不是随机抽样：旧证明仍可单独选中评估，只是批量时默认不扫全链。
+- 单条「评估所选证明」仍保留，行为不变。
+- 没有取消按钮：关闭窗口不会中止已经在跑的那一条，但不会再更新已关闭的界面；评分本身无副作用。
+- 评分过程读取文件与校验时间戳都在后台线程，避免阻塞渲染。
+
+### 验证
+
+- `SecRandom.Desktop` 构建 0 错误（含 XAML 编译）。
+- 批量逻辑无可自动化的 UI 断言；该文件的 XAML 绑定与编译期字段由 Avalonia 编译检查。

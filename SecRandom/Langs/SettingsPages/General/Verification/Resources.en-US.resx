@@ -420,8 +420,7 @@ It prevents replacement of local draw code, random seeds, or result files during
   <data name="M_ProofReplay_UnsignedSource" xml:space="preserve">
     <value>This entropy source has no signature (random.org's unsigned endpoint): its origin cannot be proven and the numbers may have been cherry-picked</value>
   </data>
-  <data name="C_ProofReplay_AssessAll" xml:space="preserve">
-    <value>Assess all</value>
+  <data name="C_ProofReplay_AssessAll" xml:space="preserve"><value>Assess batch</value>
   </data>
   <data name="M_ProofReplay_AssessedAll" xml:space="preserve">
     <value>Scored {0} proofs; each score is shown on its node</value>
@@ -767,4 +766,9 @@ It can only show that the recorded result matches the order arranged at the time
   <data name="M_OrchestratedReplayInline" xml:space="preserve"><value>Orchestrated draw: the order was arranged in advance, not drawn at random; this proof only shows the record still matches that order, not that the draw was fair.</value></data>
   <data name="M_OrchestratedTrustNote" xml:space="preserve"><value>Note: this is an orchestrated draw. The proof and any receipt only show the record is unchanged and matches the arranged order; they do not show randomness or fairness.</value></data>
   <data name="M_ProofDetail_SamplingOrchestrated" xml:space="preserve"><value>Arranged order (not random)</value></data>
+  <data name="C_ProofReplay_AssessLimit" xml:space="preserve"><value>Max</value></data>
+  <data name="C_ProofReplay_AssessLimitHint" xml:space="preserve"><value>Only the newest proofs up to this count are assessed, so a long chain does not look frozen</value></data>
+  <data name="M_ProofReplay_AssessingFormat" xml:space="preserve"><value>Assessing {0}/{1}…</value></data>
+  <data name="M_ProofReplay_AssessedLimitedFormat" xml:space="preserve"><value>Scored {0} of {1} proofs (limit {2}); each score is shown on its node</value></data>
+  <data name="M_ProofReplay_AssessStoppedFormat" xml:space="preserve"><value>Batch assessment stopped: {0}</value></data>
 </root>

@@ -42,6 +42,7 @@ public sealed partial class ProofReplayView : ViewBase
     private string? _root;
     private ProofReplayNode? _selected;
     private ProofRosterContext? _roster;
+    private bool _isAssessingAll;
 
     public ProofReplayView(ProofReplayFileService replayService)
     {
@@ -512,9 +513,14 @@ public sealed partial class ProofReplayView : ViewBase
     ///     The social-witness factor is excluded: it compares one remembered draw time against one proof, so a batch
     ///     has no single value for it. It is unchecked and disabled for the run and restored afterwards.
     /// </remarks>
-    private void AssessAll_OnClick(object? sender, RoutedEventArgs e)
+    /// <summary>
+    ///     Grades a bounded, newest-first slice of the loaded proofs, one node per background task so the window keeps
+    ///     painting. Without the limit a long chain made the batch look frozen: every node reads its proof files and
+    ///     re-checks the time stamp on the UI thread.
+    /// </summary>
+    private async void AssessAll_OnClick(object? sender, RoutedEventArgs e)
     {
-        if (_nodes.Count == 0)
+        if (_nodes.Count == 0 || _isAssessingAll)
             return;
 
         var trusted = new List<ProofTrustSource>();
@@ -531,25 +537,61 @@ public sealed partial class ProofReplayView : ViewBase
             return;
         }
 
+        var limit = (int)Math.Clamp(AssessLimitBox.Value ?? 200m, 1m, 100_000m);
+        var targets = _nodes.Count <= limit
+            ? _nodes.ToList()
+            : _nodes.Skip(_nodes.Count - limit).ToList();
+
+        _isAssessingAll = true;
+        AssessAllButton.IsEnabled = false;
+        AssessTrustButton.IsEnabled = false;
+        AssessLimitBox.IsEnabled = false;
+        _nodeScores.Clear();
         try
         {
+            // The social-witness factor compares one remembered draw time against one proof, so a batch has no single
+            // value for it. It is unchecked and disabled for the run and restored afterwards.
             TrustWitness.IsChecked = false;
             TrustWitness.IsEnabled = false;
 
-            _nodeScores.Clear();
-            foreach (var node in _nodes)
+            var completed = 0;
+            TrustResultText.Text = string.Format(
+                CultureInfo.CurrentCulture, LR.M_ProofReplay_AssessingFormat, 0, targets.Count);
+            foreach (var node in targets)
             {
-                var report = _replayService.AssessTrust(node, trusted, null, WitnessTimeConfidence.High);
-                _nodeScores[node.Path] = report.Score;
+                var score = await Task.Run(
+                    () => _replayService.AssessTrust(node, trusted, null, WitnessTimeConfidence.High))
+                    .ConfigureAwait(true);
+                _nodeScores[node.Path] = score.Score;
+                completed++;
+
+                if (_nodeScoreTexts.TryGetValue(node.Path, out var text))
+                    text.Text = $"#{node.ChainIndex} · {score.Score}%";
+
+                TrustResultText.Text = string.Format(
+                    CultureInfo.CurrentCulture, LR.M_ProofReplay_AssessingFormat, completed, targets.Count);
             }
 
             RenderScores();
             TrustResultText.Text = string.Format(
-                CultureInfo.CurrentCulture, LR.M_ProofReplay_AssessedAll, _nodes.Count);
+                CultureInfo.CurrentCulture,
+                LR.M_ProofReplay_AssessedLimitedFormat,
+                completed,
+                _nodes.Count,
+                limit);
+        }
+        catch (Exception exception)
+        {
+            TrustResultText.Text = string.Format(
+                CultureInfo.CurrentCulture, LR.M_ProofReplay_AssessStoppedFormat, exception.Message);
         }
         finally
         {
             TrustWitness.IsEnabled = true;
+            AssessLimitBox.IsEnabled = true;
+            AssessAllButton.IsEnabled = true;
+            AssessTrustButton.IsEnabled = _selected is not null;
+            _isAssessingAll = false;
         }
     }
 
@@ -758,7 +800,7 @@ public sealed partial class ProofReplayView : ViewBase
     /// </summary>
     private void AssessTrust_OnClick(object? sender, RoutedEventArgs e)
     {
-        if (_selected is not { } node)
+        if (_selected is not { } node || _isAssessingAll)
             return;
 
         var trusted = new List<ProofTrustSource>();

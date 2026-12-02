@@ -138,6 +138,11 @@ public partial class Resources
     public static string C_ProofReplay_JumpLatest => Get(nameof(C_ProofReplay_JumpLatest));
     public static string C_ProofReplay_AssessAll => Get(nameof(C_ProofReplay_AssessAll));
     public static string M_ProofReplay_AssessedAll => Get(nameof(M_ProofReplay_AssessedAll));
+    public static string C_ProofReplay_AssessLimit => Get(nameof(C_ProofReplay_AssessLimit));
+    public static string C_ProofReplay_AssessLimitHint => Get(nameof(C_ProofReplay_AssessLimitHint));
+    public static string M_ProofReplay_AssessingFormat => Get(nameof(M_ProofReplay_AssessingFormat));
+    public static string M_ProofReplay_AssessedLimitedFormat => Get(nameof(M_ProofReplay_AssessedLimitedFormat));
+    public static string M_ProofReplay_AssessStoppedFormat => Get(nameof(M_ProofReplay_AssessStoppedFormat));
     public static string M_ProofReplay_SignatureRecorded => Get(nameof(M_ProofReplay_SignatureRecorded));
     public static string M_ProofReplay_SignatureVerified => Get(nameof(M_ProofReplay_SignatureVerified));
     public static string C_VerifyRawProofs => Get(nameof(C_VerifyRawProofs));

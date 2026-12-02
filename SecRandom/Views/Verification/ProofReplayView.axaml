@@ -139,6 +139,18 @@
                             IsEnabled="False"
                             Content="{x:Static lv:Resources.C_ProofTrust_Assess}"
                             Click="AssessTrust_OnClick" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="{x:Static lv:Resources.C_ProofReplay_AssessLimit}"
+                                   VerticalAlignment="Center" />
+                        <NumericUpDown x:Name="AssessLimitBox"
+                                       Minimum="1"
+                                       Maximum="100000"
+                                       Increment="50"
+                                       Value="200"
+                                       FormatString="0"
+                                       Width="120"
+                                       ToolTip.Tip="{x:Static lv:Resources.C_ProofReplay_AssessLimitHint}" />
+                    </StackPanel>
                     <Button x:Name="AssessAllButton"
                             HorizontalAlignment="Stretch"
                             Content="{x:Static lv:Resources.C_ProofReplay_AssessAll}"

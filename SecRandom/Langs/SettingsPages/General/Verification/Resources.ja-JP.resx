@@ -420,8 +420,7 @@
   <data name="M_ProofReplay_UnsignedSource" xml:space="preserve">
     <value>このエントロピー源には署名がありません（random.org の未署名エンドポイント）。出所を証明できず、乱数が選別された可能性があります</value>
   </data>
-  <data name="C_ProofReplay_AssessAll" xml:space="preserve">
-    <value>一括評価</value>
+  <data name="C_ProofReplay_AssessAll" xml:space="preserve"><value>一括評価</value>
   </data>
   <data name="M_ProofReplay_AssessedAll" xml:space="preserve">
     <value>{0} 件を評価し、スコアをノードに表示しました</value>
@@ -767,4 +766,9 @@
   <data name="M_OrchestratedReplayInline" xml:space="preserve"><value>編成抽選：結果は事前に決めた順序によるもので、ランダム抽選ではありません。この証明は記録がその順序と一致することだけを示し、公平性を示すものではありません。</value></data>
   <data name="M_OrchestratedTrustNote" xml:space="preserve"><value>注意：これは編成抽選です。証明と受領証は「記録が変わっておらず、決めた順序と一致する」ことだけを示し、ランダム性や公平性を示すものではありません。</value></data>
   <data name="M_ProofDetail_SamplingOrchestrated" xml:space="preserve"><value>編成順（ランダムではない）</value></data>
+  <data name="C_ProofReplay_AssessLimit" xml:space="preserve"><value>最大</value></data>
+  <data name="C_ProofReplay_AssessLimitHint" xml:space="preserve"><value>最新の証明をこの件数まで評価します。件数が多いときに画面が固まったように見えるのを防ぎます</value></data>
+  <data name="M_ProofReplay_AssessingFormat" xml:space="preserve"><value>評価中 {0}/{1}…</value></data>
+  <data name="M_ProofReplay_AssessedLimitedFormat" xml:space="preserve"><value>{0}/{1} 件を評価しました（今回の上限 {2} 件）。スコアは各ノードに表示されます</value></data>
+  <data name="M_ProofReplay_AssessStoppedFormat" xml:space="preserve"><value>一括評価を中断しました：{0}</value></data>
 </root>

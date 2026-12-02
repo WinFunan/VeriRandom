@@ -171,8 +171,7 @@
   <data name="M_ProofReplay_UnsignedSource" xml:space="preserve">
     <value>该熵源没有签名（random.org 未签名接口）：无法证明随机数的来源，也可能被挑选</value>
   </data>
-  <data name="C_ProofReplay_AssessAll" xml:space="preserve">
-    <value>批量评估</value>
+  <data name="C_ProofReplay_AssessAll" xml:space="preserve"><value>批量评估</value>
   </data>
   <data name="M_ProofReplay_AssessedAll" xml:space="preserve">
     <value>已评估 {0} 份证明，分数标在节点上</value>
@@ -375,4 +374,9 @@
   <data name="M_OrchestratedReplayInline" xml:space="preserve"><value>编排抽取：结果由事先排定的顺序决定，不是随机抽取；本证明只核对记录与排定顺序一致，不代表抽取公平。</value></data>
   <data name="M_OrchestratedTrustNote" xml:space="preserve"><value>注意：这是编排抽取，证明与回执只核对「记录未变、与排定顺序一致」，不代表随机或公平。</value></data>
   <data name="M_ProofDetail_SamplingOrchestrated" xml:space="preserve"><value>按编排顺序（非随机）</value></data>
+  <data name="C_ProofReplay_AssessLimit" xml:space="preserve"><value>最多</value></data>
+  <data name="C_ProofReplay_AssessLimitHint" xml:space="preserve"><value>只评估最新创建的这个数量的证明；证明很多时避免界面看起来卡死</value></data>
+  <data name="M_ProofReplay_AssessingFormat" xml:space="preserve"><value>正在评估 {0}/{1}…</value></data>
+  <data name="M_ProofReplay_AssessedLimitedFormat" xml:space="preserve"><value>已评估 {0} 条（共 {1} 条，本次上限 {2} 条），分数显示在节点上</value></data>
+  <data name="M_ProofReplay_AssessStoppedFormat" xml:space="preserve"><value>批量评估中断：{0}</value></data>
 </root>
