@@ -4,6 +4,8 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Avalonia.Threading;
+using Microsoft.Extensions.Logging;
+using SecRandom.Core.Abstraction;
 using SecRandom.Core.Abstraction.Services;
 using SecRandom.Core.Enums.Configs;
 using SecRandom.Core.Services.Config;
@@ -79,10 +81,24 @@ public sealed class ProtocolCommandRouter(
             return await Task.Run(() => HandleDataQuery(request.Route, request.Query), cancellationToken).ConfigureAwait(false);
         }
 
-        return await Dispatcher.UIThread.InvokeAsync(
-            () => HandleOnUiThreadAsync(request, cancellationToken), DispatcherPriority.Normal).ConfigureAwait(false);
+        try
+        {
+            return await Dispatcher.UIThread.InvokeAsync(
+                () => HandleOnUiThreadAsync(request, cancellationToken), DispatcherPriority.Normal).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            // An external command must never fault the single-instance pipe or the dispatcher: report it as a command
+            // failure so the caller sees a structured error instead of the application going down.
+            IAppHost.TryGetService<Microsoft.Extensions.Logging.ILogger<ProtocolCommandRouter>>()?
+                .LogError(exception, "IPC/URL 命令执行失败：{Route}", request.Route);
+            return Failure("url", "internal_error", "命令执行失败，请查看日志。");
+        }
     }
-
     /// <summary>
 ///     URL 激活默认只承担"打开界面"；抽取、重启、退出必须走 IPC 的授权路径，
 ///     否则网页里一个 <c>secrandom://</c> 链接就能在教室里开始抽取或关掉应用。

@@ -2741,3 +2741,36 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 
 - `SecRandom.Desktop` 构建 0 错误（含 XAML 编译）。
 - 批量逻辑无可自动化的 UI 断言；该文件的 XAML 绑定与编译期字段由 Avalonia 编译检查。
+
+---
+
+## 93. 修复自动化/链接触发闪抽时的崩溃：没有窗口不得弹验证框，IPC 命令异常不得击穿进程
+
+### 症状
+
+通过 `verirandom://`（或同名 IPC 命令）触发闪抽时应用崩溃；从浮窗按钮触发同一抽取则正常。
+
+### 原因
+
+- 闪抽的自动化入口调用 `StartProtocolDrawAsync(protectLinkage: true)`，它比浮窗按钮多带一个 `LinkageAction`。只要 `QuickDrawStart` 或 `LinkageAction` 被列为受保护操作，`SecurityService` 就会尝试弹出本机验证框。
+- 验证框的根窗口来自 `App.GetRootWindow()`：主窗口收进托盘、且没有可用的浮窗时，它返回 **null**。`FATaskDialog.XamlRoot = null` 会让验证对话框构造/显示过程抛异常；自动化路径没有调用方 catch，异常一路上抛，最终表现为应用崩溃或崩溃恢复提示。
+- 自动化命令本身也没有兜底：命令处理抛出的异常会沿单实例管道回传，而不是变成一个结构化的失败结果。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/Services/Security/SecurityVerificationPrompt.cs` | `RequestAsync` 在根窗口为 null 时直接返回 `Cancelled`，不再把 null 交给 `FATaskDialog`；调用方按“用户取消/未授权”处理，闪抽只返回拒绝，不崩溃 |
+| `SecRandom/Services/Ipc/ProtocolCommandRouter.cs` | UI 线程命令分发外层加 try/catch：除取消外的异常记录日志并返回 `internal_error` 失败信封，外部命令不会再击穿单实例管道 |
+| `SecRandom.Core.Tests/SecurityVerificationPromptTests.cs`（新增） | 钉住“无根窗口 → Cancelled”的行为，防止以后又把 null 传进对话框 |
+
+### 边界
+
+- 这是**拒绝而不是绕过**：没有窗口时受保护操作一律不执行，局域网/自动化调用方会收到授权失败；有窗口时行为不变。
+- 非受保护的操作（关闭相应保护开关）仍可在没有窗口时执行，不受此守卫影响。
+- `AuthorizePasswordCoreAsync` 不在此守卫内：它的调用方都是已有界面的设置/安全页，传入的根窗口本就是必要的 UI 上下文；测试里用假提示层传 null 依赖的是测试替身。
+
+### 验证
+
+- `SecRandom.Desktop`、`SecRandom.Core.Tests` 构建 0 错误。
+- 新增测试通过；全量回归 2214 通过 / 23 既有基线失败 / 13 跳过，无新增失败。

@@ -14,6 +14,12 @@ public sealed class SecurityVerificationPrompt : ISecurityVerificationPrompt
         Func<SecurityVerificationResponse, CancellationToken, Task<SecurityVerificationResult>> verify,
         CancellationToken cancellationToken = default)
     {
+        // An unattended IPC/URL command can arrive while every window is hidden (tray, floating window disabled).
+        // FATaskDialog needs a real XamlRoot; handing it null used to crash the app, so the operation is refused the
+        // same way a cancelled dialog would be. Callers treat "not authorized" as a normal denial.
+        if (xamlRoot is null)
+            return new SecurityVerificationResult(false, SecurityVerificationFailure.Cancelled);
+
         if (_isShowing)
             return new SecurityVerificationResult(false, SecurityVerificationFailure.Cancelled);
 
