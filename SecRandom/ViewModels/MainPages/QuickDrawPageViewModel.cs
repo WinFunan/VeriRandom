@@ -21,6 +21,7 @@ using SecRandom.Core.Enums;
 using SecRandom.Core.Enums.Configs;
 using SecRandom.Core.Interfaces;
 using SecRandom.Core.Models.AttachedSettings;
+using SecRandom.Core.Models.Draw;
 using SecRandom.Core.Models.Notification;
 using SecRandom.Core.Models.Orchestration;
 using SecRandom.Core.Models.SubConfigs.Picking;
@@ -494,6 +495,9 @@ public string PluginAnimationId => AnimationSettings.PluginAnimationId;
             var weights = orchestrationPlan is null
                 ? BuildWeightSnapshot(drawn, drawOutcome.FrozenWeights)
                 : drawn.ToDictionary(student => (Student)student, _ => 1d);
+            var resultProbabilities = orchestrationPlan is null
+                ? BuildResultProbabilities(drawOutcome.FrozenWeights)
+                : new Dictionary<Guid, double>();
             var drawRoundId = _drawCommitService.CommitStudentDraw(new StudentDrawCommit(
                 drawn,
                 DateTime.Now,
@@ -528,7 +532,7 @@ public string PluginAnimationId => AnimationSettings.PluginAnimationId;
             _notificationAutoCloseTime = showBuiltInNotificationAnimation
                 ? ResolveNotificationAutoCloseTime()
                 : null;
-            ReplaceResults(drawn);
+            ReplaceResults(drawn, resultProbabilities);
             IsResultVisible = true;
             StatusText = string.Format(QuickDrawResources.M_DrawnCountFormat, ResultItems.Count);
             await _drawAudioService.TransitionToResultMusicAsync(
@@ -915,11 +919,13 @@ public string PluginAnimationId => AnimationSettings.PluginAnimationId;
         PreviewAnimationRevision++;
     }
 
-    private void ReplaceResults(IReadOnlyList<Student> students)
+    private void ReplaceResults(
+        IReadOnlyList<Student> students,
+        IReadOnlyDictionary<Guid, double>? probabilities = null)
     {
         ResultItems.Clear();
         foreach (var student in students)
-            ResultItems.Add(CreateResultItem(student));
+            ResultItems.Add(CreateResultItem(student, probabilities));
     }
 
     private void TriggerResultAnimation()
@@ -1097,9 +1103,14 @@ public string PluginAnimationId => AnimationSettings.PluginAnimationId;
         return snapshot;
     }
 
-    private QuickDrawResultItem CreateResultItem(Student student)
+    private QuickDrawResultItem CreateResultItem(
+        Student student,
+        IReadOnlyDictionary<Guid, double>? probabilities = null)
     {
-        var weight = BuildDisplayWeight(student);
+        var probability = probabilities is not null
+                          && probabilities.TryGetValue(student.RecordId, out var known)
+            ? known
+            : BuildDisplayWeight(student);
         var accentBrush = ResolveAccentBrush();
         return new QuickDrawResultItem(
             FormatStudent(student),
@@ -1108,9 +1119,9 @@ public string PluginAnimationId => AnimationSettings.PluginAnimationId;
             DisplaySettings.DisplayStyle == DisplayStyleMode.Card,
             accentBrush,
             ResolveNotificationTextBrush(accentBrush),
-            DisplaySettings.ShowWeightTransparency,
-            $"权重 {weight:0.##}",
-            BuildResultOpacity(weight),
+            DisplaySettings.ShowWeightTransparency && IsWeightDisplayAvailable,
+            $"权重 {probability:P1}",
+            BuildResultOpacity(probability),
             BuildImage(student),
             StudentImageSettings.StudentImage,
             StudentImageSettings.StudentImagePosition,
@@ -1153,24 +1164,84 @@ public string PluginAnimationId => AnimationSettings.PluginAnimationId;
         };
     }
 
+    /// <summary>
+    ///     Weight transparency only has something to say for a weighted draw. An orchestrated result was arranged
+    ///     rather than sampled, and a random draw gives every candidate the same unit weight, so both would show a
+    ///     meaningless fixed number.
+    /// </summary>
+    private bool IsWeightDisplayAvailable =>
+        Config.EffectiveQuickDrawSettings.DrawMode != DrawMode.Orchestrated
+        && !string.Equals(Config.EffectiveQuickDrawSettings.AlgorithmId, "builtin.random", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     The share of the draw this candidate held, i.e. its sampling probability.
+    /// </summary>
+    /// <remarks>
+    ///     The unified fair-weight math returns a tier distance (1, 2, 0...), and the average-gap pool keeps every
+    ///     drawable candidate on the same tier. A winner therefore always reports the same small tier value - it used
+    ///     to read as a constant "1" - so the number is normalized against the whole weighted pool here. The result is
+    ///     the actual chance the candidate had, which is what a weight display can honestly show.
+    /// </remarks>
     private double BuildDisplayWeight(Student student)
     {
-        if (!string.Equals(Config.EffectiveQuickDrawSettings.AlgorithmId, "builtin.fair", StringComparison.OrdinalIgnoreCase))
-            return 1;
+        if (!IsWeightDisplayAvailable)
+            return 0;
 
         // 闪抽没有自己的选择器，权重按当前冻结的记录组算；否则锁组后显示的权重仍是全局历史的结果。
-        return _drawEngine.CalculateStudentWeight(
-                (_profileService.CurrentStudentList?.Students ?? []).Where(s => s.IsCandidate).ToList(),
-                courseName: _linkageDrawCoordinator.GetCourseName(),
-                historyGroup: _historyGroupScope.Group)
-            .FirstOrDefault(candidate => ReferenceEquals(candidate.Candidate, student))?.Weight ?? 1;
+        // 记录 ID 才是身份：提交一轮抽取会写历史，档案可能被重新载入成新的 Student 实例，按引用比较会
+        // 全部失配。
+        var weighted = _drawEngine.CalculateStudentWeight(
+            (_profileService.CurrentStudentList?.Students ?? []).Where(s => s.IsCandidate).ToList(),
+            courseName: _linkageDrawCoordinator.GetCourseName(),
+            historyGroup: _historyGroupScope.Group);
+        return ResolveProbability(weighted, student);
     }
 
-    private double BuildResultOpacity(double weight)
+    private static double ResolveProbability(List<WeightedCandidate<Student>> weighted, Student student)
     {
-        return DisplaySettings.ShowWeightTransparency
-            ? Math.Clamp(0.42 + Math.Min(weight, 3) / 3 * 0.58, 0.42, 1)
-            : 1;
+        var total = weighted.Sum(candidate => Math.Max(0, candidate.Weight));
+        if (total <= 0)
+            return 0;
+
+        var recordId = student.RecordId;
+        var match = recordId != Guid.Empty
+            ? weighted.FirstOrDefault(candidate => candidate.Candidate.RecordId == recordId)
+            : weighted.FirstOrDefault(candidate => ReferenceEquals(candidate.Candidate, student));
+        return match is null ? 0 : Math.Max(0, match.Weight) / total;
+    }
+
+    /// <summary>
+    ///     Turns the frozen draw weights into the same probability a result card shows, so the number on screen is
+    ///     the chance the candidate actually had at draw time instead of a post-commit recomputation.
+    /// </summary>
+    private IReadOnlyDictionary<Guid, double> BuildResultProbabilities(
+        IReadOnlyDictionary<Guid, double> frozenWeights)
+    {
+        if (!IsWeightDisplayAvailable)
+            return new Dictionary<Guid, double>();
+
+        var total = frozenWeights.Values.Where(weight => weight > 0).Sum();
+        if (total <= 0)
+            return new Dictionary<Guid, double>();
+
+        return frozenWeights
+            .Where(pair => pair.Value > 0)
+            .ToDictionary(pair => pair.Key, pair => pair.Value / total);
+    }
+
+    /// <summary>
+    ///     Result opacity follows how much better than an equal share this candidate's chance was. Probabilities are
+    ///     tiny (one candidate among a class), so the raw value cannot drive the old 0.42-1 range.
+    /// </summary>
+    private double BuildResultOpacity(double probability)
+    {
+        if (!DisplaySettings.ShowWeightTransparency || !IsWeightDisplayAvailable)
+            return 1;
+
+        var candidateCount = (_profileService.CurrentStudentList?.Students ?? [])
+            .Count(student => student.IsCandidate);
+        var relative = probability * Math.Max(1, candidateCount);
+        return Math.Clamp(0.42 + Math.Min(relative, 3) / 3 * 0.58, 0.42, 1);
     }
 
     private IBrush? ResolveAccentBrush()
