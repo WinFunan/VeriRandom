@@ -9,7 +9,7 @@ namespace SecRandom.Core.Services.Verification;
 /// </summary>
 public enum ClassProgressEntropySource
 {
-    /// <summary>A server-locked formal notarization result (the strongest evidence).</summary>
+    /// <summary>A server-locked online draw result (the strongest evidence).</summary>
     FormalNotarization,
 
     /// <summary>A published beacon pulse (NIST or drand).</summary>

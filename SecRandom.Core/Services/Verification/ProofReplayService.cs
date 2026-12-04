@@ -15,7 +15,7 @@ public enum ProofReplayStatus
     /// <summary>The kernel produced a different result, so the proof does not match its own inputs.</summary>
     Mismatch,
 
-    /// <summary>Formal notarization: the entropy came from the server's signed lock, which the file does not carry.</summary>
+    /// <summary>Online draw: the entropy came from the server's signed lock, which the file does not carry.</summary>
     NoLocalSeed,
 
     /// <summary>The payload could not be decoded, or the proof records another engine version.</summary>
@@ -63,7 +63,7 @@ public static class ProofReplayService
         if (!VerificationWireCodec.TryDecodeProofPayload(payload, out var input, out var seed, out var recorded))
             return new ProofReplayReport(ProofReplayStatus.UnsupportedFormat, [], [], "payload could not be decoded");
 
-        // Formal notarization keeps its entropy in the server's signed lock, so there is nothing local to replay.
+        // An online draw keeps its entropy in the server's signed lock, so there is nothing local to replay.
         if (mode == VerificationProofMode.OnlineWitnessed)
             return new ProofReplayReport(ProofReplayStatus.NoLocalSeed, recorded.Winners, [], null);
 

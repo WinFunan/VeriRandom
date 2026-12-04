@@ -12,9 +12,9 @@ namespace SecRandom.Services.Consent;
 
 /// <summary>
 ///     The fork-specific SECTL online-services acknowledgement. It is optional during first-run setup and
-///     becomes mandatory the first time a feature actually ships data to SecRandom/SECTL: switching to
-///     formal notarization, or enabling the Sentry-telemetry / online-status channels. Every late sign-off
-///     goes through the same second-level dialog, so it can never be applied silently by flipping a switch.
+///     becomes mandatory the first time a feature actually ships data to SecRandom/SECTL: enabling the
+///     Sentry-telemetry / online-status channels. Every late sign-off goes through the same second-level dialog,
+///     so it can never be applied silently by flipping a switch.
 /// </summary>
 public static class SecRandomServicesConsent
 {

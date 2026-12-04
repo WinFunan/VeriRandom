@@ -16,13 +16,13 @@
     <value>Verifiable draw mode</value>
   </data>
   <data name="S_VerificationMode_D">
-    <value>Ordinary mode draws locally while offline and can be verified manually later; formal notarization has the server lock the candidate pool, generate random material, and calculate the final result</value>
+    <value>Ordinary mode draws locally while offline and can be verified manually later; online draw mode has this fork's witness service lock the candidate pool, generate random material, and calculate the final result, and the resulting proof is marked as an online draw</value>
   </data>
   <data name="O_VerificationMode_Local">
     <value>Ordinary mode</value>
   </data>
   <data name="O_VerificationMode_Server">
-    <value>Formal notarization</value>
+    <value>Online draw</value>
   </data>
   <data name="C_ModeConfirmTitle">
     <value>Switch Verifiable Draw Mode</value>
@@ -46,11 +46,9 @@ Each proof commits a digest of the "record id to name/number/group" mapping of t
 It cannot prove that the local program, real roster, or random seed was unchanged before the draw, nor rule out repeated trials and selection before the draw, or filtering the roster before drawing.</value>
   </data>
   <data name="M_ModeConfirmFormal" xml:space="preserve">
-    <value>The following is SecRandom's (upstream project's) description, with minor punctuation adjustments and annotations
+    <value>"Online draw" mode first submits this anonymous candidate pool, weights, and rules to this fork's own witness service (witness.yeyixiao.com); the server then locks the request, supplies random material from its own CSPRNG, calculates the final result, and signs an "online draw" proof
 
-"Formal notarization" first locks this anonymous candidate pool, weights, and rules at fair.sectl.cn; the server then generates random material, calculates the final result, and stores an "immutable official proof" (here referring to SECTL, the unincorporated organization that controls this product's upstream project)
-
-If network instability, disconnection, service unavailability, device failure, or force majeure prevents a completed server proof, this "formal notarization" produces no local substitute result and does not fall back to ordinary mode. After the server confirms the lock, the candidate pool, weights, rules, random material, and result cannot be replaced, supplemented, or recalculated in the same flow; any new draw can only be a separate, independent "notarization"
+If network instability, disconnection, service unavailability, device failure, or force majeure prevents a completed server proof, this "online draw" produces no local substitute result and does not fall back to ordinary mode. After the server confirms the lock, the candidate pool, weights, rules, random material, and result cannot be replaced, supplemented, or recalculated in the same flow; any new draw can only be a separate, independent "online draw"
 
 It prevents replacement of local draw code, random seeds, or result files during the locked flow, but it still cannot prove that the real roster is complete and authentic, or that the candidate pool was not manually filtered before submission</value>
   </data>
@@ -58,7 +56,7 @@ It prevents replacement of local draw code, random seeds, or result files during
     <value>Note</value>
   </data>
   <data name="M_ModeConfirmFormalNotice" xml:space="preserve">
-    <value>This feature is provided by upstream SecRandom, which named it "formal notarization"; that name is upstream's own description of its feature and does not mean VeriRandom evaluates its legal nature or effect. Using this feature submits data to SECTL servers under SecRandom's terms of service and privacy policy. For the feature's exact mechanism and effect, rely on SECTL's official documentation. In this build, the mechanism included in this feature treats the SecRandom central server as its "sole trust" root; qualifying wording such as "sole" is an objective technical description and does not constitute an express or implied evaluation</value>
+    <value>"Online draw" is provided by this fork's witness service. It is not a SECTL service and is not legal notarization. The service receives only the anonymous candidate pool, weights, rules, the roster record-mapping digest, and the context; it never receives names, student numbers, or personal information beyond the draw result. Confirm that it meets your actual needs before use</value>
   </data>
   <data name="M_ModeConfirmFormalWarning" xml:space="preserve">
     <value>Before relying on this feature as evidence that must have legal effect, strictly confirm whether it actually meets your requirements</value>
@@ -462,7 +460,7 @@ It prevents replacement of local draw code, random seeds, or result files during
     <value>Type: {0}; recorded winners: {1}; candidates: {2}; file: {3}{4}</value>
   </data>
   <data name="M_ProofReplay_NotReplayable" xml:space="preserve">
-    <value> (formal notarization cannot be replayed from the local file: its random material comes from the server-signed lock)</value>
+    <value> (an online draw cannot be replayed from the local file: its random material comes from the server-signed lock)</value>
   </data>
   <data name="M_ProofReplay_RosterFailed" xml:space="preserve">
     <value>Could not read the roster: {0}</value>
@@ -477,7 +475,7 @@ It prevents replacement of local draw code, random seeds, or result files during
     <value>Mismatch: the same inputs produced a different result</value>
   </data>
   <data name="M_ProofReplay_NoLocalSeed" xml:space="preserve">
-    <value>Cannot replay: formal notarization keeps its random material off the device</value>
+    <value>Cannot replay: an online draw keeps its random material off the device</value>
   </data>
   <data name="M_ProofReplay_Unsupported" xml:space="preserve">
     <value>Cannot replay: this proof's payload or engine version is not supported</value>
@@ -585,7 +583,7 @@ It prevents replacement of local draw code, random seeds, or result files during
     <value>Ordinary mode: locally replayable proof</value>
   </data>
   <data name="M_ProofDetail_ModeOnline" xml:space="preserve">
-    <value>Formal notarization: server witness lock</value>
+    <value>Online draw: computed and signed by the service</value>
   </data>
   <data name="M_ProofDetail_SamplingFair" xml:space="preserve">
     <value>History-balanced weighting, no replacement</value>
@@ -699,19 +697,19 @@ It prevents replacement of local draw code, random seeds, or result files during
     <value>Keep the class running</value>
   </data>
   <data name="S_PrioritizeClass_D" xml:space="preserve">
-    <value>When formal notarization or the beacon is unavailable, or any stage takes longer than one second, fall back in order beacon → random.org → local entropy instead of failing the draw</value>
+    <value>When the online draw or the beacon is unavailable, or any stage takes longer than one second, fall back in order beacon → random.org → local entropy instead of failing the draw</value>
   </data>
   <data name="M_PrioritizeClassWarning" xml:space="preserve">
-    <value>Trustworthiness may be affected: a draw that fell back is no longer a server-locked formal notarization, and a draw that reached local entropy cannot show its entropy was not substituted. The proof records the source actually used, but it may be weaker than the mode you selected</value>
+    <value>Trustworthiness may be affected: a draw that fell back is no longer a server-locked online draw, and a draw that reached local entropy cannot show its entropy was not substituted. The proof records the source actually used, but it may be weaker than the mode you selected</value>
   </data>
   <data name="M_FormalNotarizationUnsupportedForOrchestration" xml:space="preserve">
-    <value>Formal notarization does not support orchestrated draws. Switch to random or fair sampling and try again</value>
+    <value>Online draw does not support orchestrated draws. Switch to random or fair sampling and try again</value>
   </data>
   <data name="M_FormalNotarizationRosterMissing" xml:space="preserve">
-    <value>Formal notarization requires a roster digest matching the active draw list</value>
+    <value>Online draw requires a roster digest matching the active draw list</value>
   </data>
   <data name="M_FormalNotarizationAlgorithmUnsupported" xml:space="preserve">
-    <value>The selected algorithm is not registered for formal notarization</value>
+    <value>The selected algorithm is not registered for online draws</value>
   </data>
   <data name="C_OpenProofPlayback">
     <value>Open proof playback center</value>

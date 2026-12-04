@@ -67,9 +67,15 @@ public sealed class FormalNotarizationRequest
 
     // Readable context for the formal proof the service builds. It is part of the request because the notarized
     // document is signed on the server: a block added only after the response could not be covered by that
-    // signature. An older service ignores the property and answers with the v1 proof it has always produced.
+    // signature.
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public DrawProofContext? Context { get; init; }
+
+    /// <summary>
+    ///     Entropy source for an online draw. The witness only accepts its own <c>server-csprng</c>: a client that
+    ///     wants public beacon entropy must fetch and verify the pulse itself rather than ask the witness to.
+    /// </summary>
+    public string EntropySource { get; init; } = "server-csprng";
 
     // Legacy chain position fields kept on the wire contract only: this build keeps no local proof chain,
     // so they stay null and are omitted from the request. The service never used them for locking.
@@ -85,6 +91,14 @@ public sealed class FormalNotarizationResponse
     public DrawProof Proof { get; init; } = new();
     public string TicketId { get; init; } = string.Empty;
     public string KeyId { get; init; } = string.Empty;
+
+    /// <summary>Base64url of the 32-byte server CSPRNG contribution, committed by the lock receipt.</summary>
+    public string Entropy { get; init; } = string.Empty;
+
+    /// <summary>Base64url of the derived draw seed, so a caller can check the server used the committed material.</summary>
+    public string Seed { get; init; } = string.Empty;
+
+    public string EntropySource { get; init; } = "server-csprng";
 }
 
 public sealed class FormalLockReceipt

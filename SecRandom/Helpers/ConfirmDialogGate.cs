@@ -9,7 +9,7 @@ namespace SecRandom.Helpers;
 /// <summary>
 ///     Forced-reading gate for deliberate-consent dialogs: the primary button stays disabled for a minimum
 ///     period, so a high-stakes confirmation cannot be produced by an instantaneous reflex click. Dialogs
-///     that move data to SecRandom/SECTL (formal notarization, the online-services acknowledgement) must
+///     that move data to SecRandom/SECTL (the online-services acknowledgement) must
 ///     use it, and a caller must never shorten <see cref="MinimumDisplay" />.
 /// </summary>
 public static class ConfirmDialogGate

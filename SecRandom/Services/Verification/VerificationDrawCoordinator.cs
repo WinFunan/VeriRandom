@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
+using SecRandom.Core;
 using SecRandom.Core.Abstraction.Services;
 using SecRandom.Core.Enums;
 using SecRandom.Core.Enums.Configs;
@@ -69,7 +70,14 @@ public sealed class VerificationDrawCoordinator(
             return null;
         }
 
-        return await DrawAsync(input, candidates, exportContext, parentProofId, verificationMode, cancellationToken)
+        return await DrawAsync(
+                input, candidates, exportContext, parentProofId, verificationMode,
+                channel: channel ?? "roll-call",
+                settingsType: drawSettingsType.ToString(),
+                rosterKind: "student",
+                rosterEntryCount: profileService.StudentListConfig?.Data.Students.Count ?? 0,
+                rosterDigest: rosterDigest,
+                cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -89,7 +97,7 @@ public sealed class VerificationDrawCoordinator(
     {
         ArgumentNullException.ThrowIfNull(ordered);
         if (configHandler.Data.General.Verification.Mode == VerificationMode.FormalNotarized)
-            throw new InvalidOperationException("Formal notarization does not support orchestrated draws.");
+            throw new InvalidOperationException("Online draw does not support orchestrated draws.");
         if (ordered.Count == 0)
             return null;
 
@@ -100,7 +108,14 @@ public sealed class VerificationDrawCoordinator(
             history[entry.Key] = (entry.Value.Count, entry.Value.LastDrawn);
         var input = OrchestrationVerification.CreateStudentInput(
             ordered, round, roundCount, history, rosterDigest, courseName, historyGroup);
-        return await DrawAsync(input, ordered, exportContext, null, verificationMode, cancellationToken)
+        return await DrawAsync(
+                input, ordered, exportContext, null, verificationMode,
+                channel: channel,
+                settingsType: DrawSettingsType.RollCall.ToString(),
+                rosterKind: "student",
+                rosterEntryCount: profileService.StudentListConfig?.Data.Students.Count ?? 0,
+                rosterDigest: rosterDigest,
+                cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -131,7 +146,14 @@ public sealed class VerificationDrawCoordinator(
             return null;
         }
 
-        return await DrawAsync(input, prizes, exportContext, null, verificationMode, cancellationToken)
+        return await DrawAsync(
+                input, prizes, exportContext, null, verificationMode,
+                channel: "lottery",
+                settingsType: DrawSettingsType.Lottery.ToString(),
+                rosterKind: "prize",
+                rosterEntryCount: profileService.PrizeListConfig?.Data.Prizes.Count ?? 0,
+                rosterDigest: rosterDigest,
+                cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -149,7 +171,14 @@ public sealed class VerificationDrawCoordinator(
     {
         var verificationMode = configHandler.Data.General.Verification.Mode;
         var input = drawEngine.CreateNumberVerificationInput(count, rangeStart, rangeEnd);
-        return await DrawAsync(input, tickets, exportContext, null, verificationMode, cancellationToken)
+        return await DrawAsync(
+                input, tickets, exportContext, null, verificationMode,
+                channel: "number",
+                settingsType: string.Empty,
+                rosterKind: "number",
+                rosterEntryCount: 0,
+                rosterDigest: string.Empty,
+                cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -166,7 +195,14 @@ public sealed class VerificationDrawCoordinator(
     {
         var verificationMode = configHandler.Data.General.Verification.Mode;
         var input = drawEngine.CreateNumberVerificationInput(count, rangeStart, rangeEnd);
-        return await DrawAsync(input, tickets, exportContext, null, verificationMode, cancellationToken)
+        return await DrawAsync(
+                input, tickets, exportContext, null, verificationMode,
+                channel: "number",
+                settingsType: string.Empty,
+                rosterKind: "number",
+                rosterEntryCount: 0,
+                rosterDigest: string.Empty,
+                cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
 
@@ -211,6 +247,11 @@ public sealed class VerificationDrawCoordinator(
         DrawProofExportContext exportContext,
         Guid? parentProofId,
         VerificationMode verificationMode,
+        string channel,
+        string settingsType,
+        string rosterKind,
+        int rosterEntryCount,
+        string rosterDigest,
         CancellationToken cancellationToken)
         where TCandidate : class
     {
@@ -226,17 +267,11 @@ public sealed class VerificationDrawCoordinator(
         if (verificationMode == VerificationMode.FormalNotarized)
         {
             var head = chainStore.Read();
-            var request = new FormalNotarizationRequest
-            {
-                ProofId = Guid.NewGuid(),
-                ParentProofId = parentProofId,
-                InputHash = WitnessClient.ToBase64Url(inputHash),
-                ZeroSeedRequest = WitnessClient.ToBase64Url(VerificationWireCodec.EncodeDrawRequest(input, new byte[32])),
-                AuditPayload = WitnessClient.ToBase64Url(input.AuditPayload),
-                ClientNonce = WitnessClient.ToBase64Url(VerificationSeedDerivation.CreateCsprngNonce()),
-                ChainIndex = head.HeadIndex,
-                ChainHash = head.HeadHash
-            };
+            var request = CreateFormalNotarizationRequest(
+                input, Guid.NewGuid(), parentProofId, inputHash,
+                WitnessClient.ToBase64Url(VerificationSeedDerivation.CreateCsprngNonce()),
+                channel, settingsType, rosterKind, rosterEntryCount, rosterDigest,
+                head.HeadIndex, head.HeadHash);
             var notarized = prioritizeClassProgress
                 ? await TryNotarizeWithinClassBudgetAsync(request, cancellationToken).ConfigureAwait(false)
                 : await witnessClient.NotarizeAsync(request, cancellationToken).ConfigureAwait(false);
@@ -247,7 +282,7 @@ public sealed class VerificationDrawCoordinator(
                 var replay = kernel.Draw(input, WitnessClient.DeriveFormalSeed(proof));
                 if (!replay.Winners.SequenceEqual(result.Winners)
                     || !result.Winners.Select(winner => winner.RecordId).SequenceEqual(proof.Result.WinnerRecordIds))
-                    throw new InvalidDataException("Formal notarization result does not replay from its locked evidence.");
+                    throw new InvalidDataException("Online draw result does not replay from its locked evidence.");
             }
             else
             {
@@ -314,7 +349,7 @@ public sealed class VerificationDrawCoordinator(
         ClassProgressEntropySource Source);
 
     /// <summary>
-    ///     One formal notarization attempt bounded by the class-progress budget. A timeout is not an error the
+    ///     One online-draw attempt bounded by the class-progress budget. A timeout is not an error the
     ///     caller sees: it means "fall back". The abandoned request may still complete on the server, but the
     ///     draw does not use that result, so nothing locally claims the two match.
     /// </summary>
@@ -331,7 +366,7 @@ public sealed class VerificationDrawCoordinator(
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             logger.LogWarning(exception,
-                "「优先保障课堂进行」：正式公证在 {BudgetMs} 毫秒内没有完成，本次抽取改用外部熵源",
+                "「优先保障课堂进行」：在线抽取在 {BudgetMs} 毫秒内没有完成，本次抽取改用外部熵源",
                 ClassProgressEntropyPolicy.StageBudget.TotalMilliseconds);
             return null;
         }
@@ -420,6 +455,117 @@ public sealed class VerificationDrawCoordinator(
             winners, proof, frozenWeights, exportContext, beacon, gateEvidence, classProgressFallback);
     }
 
+    /// <summary>
+    ///     Builds the online-draw request the witness expects. Kept internal and side-effect free so the required
+    ///     algorithm specification, candidate-pool commitment, roster binding and context can be tested without a
+    ///     live service; <see cref="DrawAsync" /> only adds the lock-chain position.
+    /// </summary>
+    internal static FormalNotarizationRequest CreateFormalNotarizationRequest(
+        VerificationDrawInput input,
+        Guid proofId,
+        Guid? parentProofId,
+        byte[] inputHash,
+        string clientNonce,
+        string channel,
+        string settingsType,
+        string rosterKind,
+        int rosterEntryCount,
+        string rosterDigest,
+        long? chainIndex,
+        string? chainHash)
+    {
+        if (input.SamplingMode == VerificationSamplingMode.SequentialOrder)
+            throw FormalNotarizationException.UnsupportedForOrchestration();
+        if (input.Kind != VerificationDrawKind.Number && string.IsNullOrWhiteSpace(rosterDigest))
+            throw FormalNotarizationException.RosterDigestMissing();
+        if (!VerificationAlgorithmSpecificationRegistry.TryResolve(
+                input.Kind, input.SamplingMode, input.AlgorithmProfile, out var specification))
+            throw FormalNotarizationException.AlgorithmUnsupported();
+
+        var candidatePoolCommitment = VerificationWireCodec.ComputeCandidatePoolCommitment(input);
+        return new FormalNotarizationRequest
+        {
+            ProofId = proofId,
+            ParentProofId = parentProofId,
+            InputHash = WitnessClient.ToBase64Url(inputHash),
+            ZeroSeedRequest = WitnessClient.ToBase64Url(VerificationWireCodec.EncodeDrawRequest(input, new byte[32])),
+            AuditPayload = WitnessClient.ToBase64Url(input.AuditPayload),
+            ClientNonce = clientNonce,
+            AlgorithmSpecId = specification.Id,
+            AlgorithmSpecHash = specification.Hash,
+            AlgorithmEngineVersion = VerificationWireCodec.GetFormalEngineVersion(input.SamplingMode),
+            AlgorithmId = VerificationWireCodec.GetAlgorithmId(input.AlgorithmProfile),
+            CandidatePoolCommitment = candidatePoolCommitment,
+            RosterDigest = rosterDigest,
+            Context = BuildFormalContext(
+                input, channel, settingsType, rosterKind, rosterEntryCount, rosterDigest, candidatePoolCommitment),
+            EntropySource = "server-csprng",
+            ChainIndex = chainIndex,
+            ChainHash = chainHash
+        };
+    }
+
+    /// <summary>
+    ///     Builds the readable context the witness signs into an online draw. It contains only enumerations, counts,
+    ///     and the existing de-identified roster digest — never a name, student number, course, group, or path.
+    /// </summary>
+    private static DrawProofContext BuildFormalContext(
+        VerificationDrawInput input,
+        string channel,
+        string settingsType,
+        string rosterKind,
+        int rosterEntryCount,
+        string rosterDigest,
+        string candidatePoolCommitment)
+    {
+        var drawableCount = input.Candidates.Count(candidate => candidate.IsGuaranteed || candidate.WeightMicros > 0);
+        var zeroWeightCount = input.Candidates.Count(candidate => !candidate.IsGuaranteed && candidate.WeightMicros == 0);
+        var guaranteedCount = input.Candidates.Count(candidate => candidate.IsGuaranteed);
+
+        return new DrawProofContext
+        {
+            Channel = channel,
+            SettingsType = settingsType,
+            DrawMode = input.DrawModeToken,
+            SamplingMode = input.SamplingMode.ToString(),
+            AlgorithmProfile = input.AlgorithmProfile.ToString(),
+            RequestedCount = input.Count,
+            Pool = new DrawProofPool
+            {
+                CandidateCount = input.Candidates.Count,
+                DrawableCount = drawableCount,
+                ZeroWeightCount = zeroWeightCount,
+                GuaranteedCount = guaranteedCount,
+                ExcludedCount = input.ExcludedCandidateCount
+            },
+            Scope = new DrawProofScope { History = input.HistoryScope },
+            Roster = new DrawProofRoster
+            {
+                Kind = rosterKind,
+                EntryCount = rosterEntryCount,
+                DigestFormat = RosterDigest.FormatV3,
+                Digest = rosterDigest
+            },
+            Environment = new DrawProofEnvironment
+            {
+                AppVersion = GlobalConstants.Version,
+                PlatformFamily = GetPlatformFamily(),
+                TimeZoneOffsetMinutes =
+                    (int)TimeZoneInfo.Local.GetUtcOffset(DateTimeOffset.Now).TotalMinutes
+            },
+            CandidatePoolCommitment = candidatePoolCommitment,
+            SessionId = Guid.NewGuid()
+        };
+    }
+
+    private static string GetPlatformFamily() =>
+        OperatingSystem.IsWindows() ? "windows"
+        : OperatingSystem.IsLinux() ? "linux"
+        : OperatingSystem.IsMacOS() ? "macos"
+        : OperatingSystem.IsAndroid() ? "android"
+        : OperatingSystem.IsIOS() ? "ios"
+        : "unknown";
+
     private static DrawProof CreateProof(
         VerificationDrawInput input,
         byte[] inputHash,
@@ -475,12 +621,12 @@ public sealed class VerificationDrawCoordinator(
     {
         var payload = WitnessClient.FromBase64Url(proof.Payload);
         if (payload.Length < 49 || !payload.AsSpan(0, 4).SequenceEqual("SRDQ"u8))
-            throw new InvalidDataException("Formal notarization payload has an invalid request frame.");
+            throw new InvalidDataException("Online draw payload has an invalid request frame.");
 
         var candidateCount = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(payload.AsSpan(13, 4));
         var requestLength = checked(49 + (int)candidateCount * 45);
         if (requestLength >= payload.Length)
-            throw new InvalidDataException("Formal notarization payload has no response frame.");
+            throw new InvalidDataException("Online draw payload has no response frame.");
 
         return payload[requestLength..];
     }

@@ -15,10 +15,7 @@ using Org.BouncyCastle.Asn1;
 using Org.BouncyCastle.Crypto.Parameters;
 using Org.BouncyCastle.Crypto.Signers;
 using Org.BouncyCastle.Security;
-using SecRandom.Core.Abstraction;
-using SecRandom.Core.Services.Config;
 using SecRandom.Core.Services.Verification;
-using SecRandom.Services.Consent;
 using SecRandom.Services.Config;
 using SecRandom.Shared.Models.Verification;
 
@@ -117,21 +114,16 @@ public sealed class WitnessClient(
         FormalNotarizationRequest request,
         CancellationToken cancellationToken)
     {
-        // Formal notarization has no fallback, so a device-level refusal must be reported here rather than left to
-        // each caller: the mode can be turned on once and the switch turned on later, and the draw must then fail
-        // instead of quietly posting a locked request.
-        if (IAppHost.TryGetService<MainConfigHandler>() is { } configHandler
-            && !SectlTrafficPolicy.IsEgressAllowed(configHandler))
-            throw new InvalidOperationException("SECTL 联网已被禁用，正式公证暂时不可用");
-
+        // Formal notarization is an online draw on this fork's own witness service, not a SECTL path. The SECTL
+        // egress switch and cross-border notice therefore do not gate it; the user's explicit mode choice does.
         var lockedRequest = FromBase64Url(request.ZeroSeedRequest);
         if (lockedRequest.Length < 49 || !lockedRequest.AsSpan(17, 32).SequenceEqual(new byte[32])
             || VerificationWireCodec.ComputeCandidatePoolCommitmentFromRequest(lockedRequest) != request.CandidatePoolCommitment)
-            throw new InvalidDataException("Formal notarization request is not the committed zero-seed candidate pool.");
+            throw new InvalidDataException("Online draw request is not the committed zero-seed candidate pool.");
         if (lockedRequest.Length >= 17 && lockedRequest.AsSpan(0, 4).SequenceEqual("SRDQ"u8))
         {
             logger.LogDebug(
-                "提交正式公证锁定请求：ProofId={ProofId}，协议版本={Version}，抽取种类={DrawKind}，抽样策略={SamplingMode}，算法配置={AlgorithmProfile}，请求数量={Count}，候选数={CandidateCount}，帧长度={FrameLength}。",
+                "提交在线抽取锁定请求：ProofId={ProofId}，协议版本={Version}，抽取种类={DrawKind}，抽样策略={SamplingMode}，算法配置={AlgorithmProfile}，请求数量={Count}，候选数={CandidateCount}，帧长度={FrameLength}。",
                 request.ProofId,
                 BinaryPrimitives.ReadUInt16LittleEndian(lockedRequest[4..]),
                 lockedRequest[6],
@@ -142,7 +134,7 @@ public sealed class WitnessClient(
                 lockedRequest.Length);
         }
 
-        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(NotaryServiceUrl), "v1/notarizations"))
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, new Uri(new Uri(WitnessServiceUrl), "v1/online-draws"))
         {
             Content = JsonContent.Create(request, options: JsonOptions)
         };
@@ -150,15 +142,12 @@ public sealed class WitnessClient(
         using var response = await httpClient.SendAsync(httpRequest, cancellationToken)
             .ConfigureAwait(false);
         if (!response.IsSuccessStatusCode)
-        {
-            var error = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            throw new HttpRequestException($"Formal notarization failed with {(int)response.StatusCode}: {error}", null, response.StatusCode);
-        }
+            throw await CreateWitnessFailureAsync(response, "online draw", cancellationToken).ConfigureAwait(false);
         var envelope = await response.Content.ReadFromJsonAsync<FormalNotarizationResponse>(JsonOptions, cancellationToken)
-            .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty notarization response.");
+            .ConfigureAwait(false) ?? throw new InvalidDataException("Witness service returned an empty online-draw response.");
         var proof = envelope.Proof;
         var receipt = VerifyToken<WitnessReceipt>(proof.Witness?.Receipt
-            ?? throw new InvalidDataException("Formal notarization did not include a receipt."), ReceiptKeyRing);
+            ?? throw new InvalidDataException("Online draw did not include a receipt."), ReceiptKeyRing);
         if (proof.Format != DrawProof.FormatV3
             || proof.ProofId != request.ProofId || proof.ParentProofId != request.ParentProofId || proof.Mode != VerificationProofMode.OnlineWitnessed
             || proof.InputHash != request.InputHash || proof.AlgorithmSpecId != request.AlgorithmSpecId
@@ -178,16 +167,16 @@ public sealed class WitnessClient(
             || receipt.CandidatePoolCommitment != request.CandidatePoolCommitment
             || receipt.RosterDigest != request.RosterDigest
             || receipt.Mode != proof.Mode)
-            throw new InvalidDataException("Server notarization is not bound to the locked draw.");
+            throw new InvalidDataException("Server online draw is not bound to the locked draw.");
 
         var payload = FromBase64Url(proof.Payload);
         if (payload.Length < 49 || !payload.AsSpan(0, 4).SequenceEqual("SRDQ"u8)
             || !FromBase64Url(proof.AuditPayload).AsSpan().SequenceEqual(FromBase64Url(request.AuditPayload))
             || !MatchesLockedRequest(payload, FromBase64Url(request.ZeroSeedRequest)))
-            throw new InvalidDataException("Server notarization does not match the locked input frame.");
+            throw new InvalidDataException("Server online draw does not match the locked input frame.");
 
         var challenge = VerifyToken<FormalLockReceipt>(proof.Witness?.Challenge
-            ?? throw new InvalidDataException("Formal notarization did not include a lock receipt."));
+            ?? throw new InvalidDataException("Online draw did not include a lock receipt."));
         if (challenge.Role != "server-notary-lock" || challenge.KeyId != proof.Witness.KeyId
             || challenge.ProofId != request.ProofId || challenge.ParentProofId != request.ParentProofId
             || challenge.InputHash != request.InputHash || challenge.ClientNonce != request.ClientNonce
@@ -201,12 +190,20 @@ public sealed class WitnessClient(
             || challenge.AlgorithmId != request.AlgorithmId
             || challenge.ContextHash != ComputeContextHash(request.Context)
             || FromBase64Url(challenge.ServerNonce).Length != 32)
-            throw new InvalidDataException("Formal notarization lock receipt is not bound to this request.");
+            throw new InvalidDataException("Online draw lock receipt is not bound to this request.");
 
         if (receipt.LockReceiptHash != ToBase64Url(SHA256.HashData(Encoding.UTF8.GetBytes(proof.Witness.Challenge)))
             || receipt.ClientNonce != challenge.ClientNonce
             || receipt.ServerNonce != challenge.ServerNonce)
-            throw new InvalidDataException("Formal notarization signature does not bind its lock receipt nonce.");
+            throw new InvalidDataException("Online draw signature does not bind its lock receipt nonce.");
+
+        // The online-draw response publishes both the entropy commitment and the derived seed. They are optional on
+        // the wire, so a legacy endpoint that omits them keeps working; when present they must match the lock.
+        if (!string.IsNullOrEmpty(envelope.Entropy) && envelope.Entropy != challenge.ServerNonce)
+            throw new InvalidDataException("Online draw entropy does not match the signed lock receipt.");
+        if (!string.IsNullOrEmpty(envelope.Seed)
+            && envelope.Seed != ToBase64Url(DeriveFormalSeed(proof)))
+            throw new InvalidDataException("Online draw seed does not match the signed lock receipt.");
 
         return proof;
     }
@@ -609,14 +606,11 @@ public sealed class WitnessClient(
     }
 
     /// <summary>
-    ///     Ordinary-draw replay attestation, the fork's reference-chain anchors and chain queries all go to the
-    ///     fork's own witness service. It is not a SECTL service, so the SECTL egress switch does not silence it;
-    ///     the user's own "upload ordinary proofs" choice still does.
+    ///     Ordinary-draw replay attestation, formal online draws, the fork's reference-chain anchors and chain
+    ///     queries all go to the fork's own witness service. It is not a SECTL service, so the SECTL egress switch
+    ///     does not silence it; the user's explicit draw/upload choices still do.
     /// </summary>
     internal const string WitnessServiceUrl = "https://witness.yeyixiao.com/";
-
-    /// <summary>Formal notarization has no endpoint on the fork's witness yet, so it stays on SECTL.</summary>
-    private const string NotaryServiceUrl = "https://fair.sectl.cn/";
 
     /// <summary>
     ///     Receipt signing keys this build accepts. The witness entry carries the key id it publishes at

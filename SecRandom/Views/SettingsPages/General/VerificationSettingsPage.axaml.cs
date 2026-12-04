@@ -43,9 +43,9 @@ public partial class VerificationSettingsPage : UserControl
     private bool _restoringAttestationUpload;
 
     /// <summary>
-    ///     Projects the stored ordinary-draw upload choice onto the settings radio pair. Ordinary-draw proofs go
-    ///     to this fork's own witness service, which is not a SECTL service, so the SECTL egress switch and the
-    ///     cross-border notice must not disable this choice; formal notarization keeps its own consent gate.
+    ///     Projects the stored ordinary-draw upload choice onto the settings radio pair. Ordinary-draw proofs and
+    ///     online draws both go to this fork's own witness service, which is not a SECTL service, so the SECTL
+    ///     egress switch and the cross-border notice must not disable this choice.
     /// </summary>
     private void RefreshAttestationUpload()
     {
@@ -234,7 +234,7 @@ public partial class VerificationSettingsPage : UserControl
     };
 
     /// <summary>
-    ///     优先保障课堂进行：正式公证或信标不可用（或任一阶段超过 1 秒）时按 信标 → random.org → 本地熵 回退，
+    ///     优先保障课堂进行：在线抽取或信标不可用（或任一阶段超过 1 秒）时按 信标 → random.org → 本地熵 回退，
     ///     而不是让这次抽取失败。它是明确用证据换流程的开关，所以界面上必须同时显示代价。
     /// </summary>
     public bool PrioritizeClassProgress
@@ -564,7 +564,9 @@ public partial class VerificationSettingsPage : UserControl
 
     private void OpenVerificationWebsite_OnClick(object? sender, RoutedEventArgs e)
     {
-        ExternalLauncher.TryOpenUri("https://fair.sectl.cn/");
+        // The witness owns both ordinary attestation and online draws now. Its service root is the public entry
+        // point; there is deliberately no separate SECTL notary page to send the user to.
+        ExternalLauncher.TryOpenUri(WitnessClient.WitnessServiceUrl);
     }
 
     private void OpenProofReplay_OnClick(object? sender, RoutedEventArgs e)
@@ -618,12 +620,6 @@ public partial class VerificationSettingsPage : UserControl
         };
         dialogContent.Children.Add(acknowledgement);
 
-        // Switching to formal notarization ships data to SECTL, so the fork-specific online-services
-        // acknowledgement becomes mandatory here and must be signed inside this same dialog.
-        CheckBox? servicesAcknowledgement = null;
-        if (requestedMode == VerificationMode.FormalNotarized && SecRandomServicesConsent.IsRequired(ConfigHandler))
-            servicesAcknowledgement = SecRandomServicesConsent.AppendDisclosure(dialogContent);
-
         var dialog = new FAContentDialog
         {
             Title = LR.C_ModeConfirmTitle,
@@ -634,20 +630,13 @@ public partial class VerificationSettingsPage : UserControl
         };
 
         // The confirm button additionally stays disabled for a forced minimum reading period, so a mode that
-        // sends data to SECTL cannot be entered by a reflex click.
-        CheckBox[] acknowledgements = servicesAcknowledgement is null
-            ? [acknowledgement]
-            : [acknowledgement, servicesAcknowledgement];
-        ConfirmDialogGate.Arm(dialog, acknowledgements);
+        // uploads an anonymous draw request cannot be entered by a reflex click.
+        ConfirmDialogGate.Arm(dialog, [acknowledgement]);
 
         var result = await dialog.ShowAsync(TopLevel.GetTopLevel(this));
 
-        if (result == FAContentDialogResult.Primary && acknowledgement.IsChecked == true
-            && (servicesAcknowledgement is null || servicesAcknowledgement.IsChecked == true))
+        if (result == FAContentDialogResult.Primary && acknowledgement.IsChecked == true)
         {
-            if (servicesAcknowledgement is not null)
-                SecRandomServicesConsent.MarkAccepted(ConfigHandler);
-
             ConfigHandler.Data.General.Verification.Mode = requestedMode;
             ConfigHandler.Save();
         }

@@ -34,7 +34,7 @@ public sealed record ProofReplayNode(
     ProofConsistencyReport Consistency,
     bool IsOrchestrated)
 {
-    /// <summary>Formal notarization stores a zero seed, so only an ordinary proof can be replayed from its file.</summary>
+    /// <summary>An online draw stores a zero seed, so only an ordinary proof can be replayed from its file.</summary>
     public bool CanReplay => DecodeError is null && Mode == VerificationProofMode.OfflineReproducible;
 }
 

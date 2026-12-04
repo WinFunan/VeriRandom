@@ -19,7 +19,7 @@ namespace SecRandom.Core.Services.Orchestration;
 ///     <para>
 ///         The anonymous audit payload declares the mode (<c>repeatMode = "orchestrated"</c>) and the round counters
 ///         only. It never carries the schedule, the positions, the names, or the per-round weights: the service
-///         replays positions out of the signed payload, and the fair.sectl.cn allow-list rejects everything else.
+///         replays positions out of the signed payload, and the witness allow-list rejects everything else.
 ///     </para>
 /// </remarks>
 public static class OrchestrationVerification

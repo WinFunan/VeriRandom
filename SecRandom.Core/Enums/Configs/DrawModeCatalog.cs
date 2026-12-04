@@ -2,7 +2,7 @@ namespace SecRandom.Core.Enums.Configs;
 
 /// <summary>
 ///     The one place that names a <see cref="DrawMode" /> for anything outside the app: the anonymous audit
-///     payload submitted to <c>fair.sectl.cn</c> (<c>fairness.repeatMode</c>), the proof/verification page that
+///     payload submitted to the witness service (<c>fairness.repeatMode</c>), the proof/verification page that
 ///     renders it, and the IPC/control-plane projection of the same setting.
 /// </summary>
 /// <remarks>

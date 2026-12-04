@@ -46,8 +46,9 @@ public static class SectlTrafficPolicy
     ///     The single answer to "may anything leave this device for SECTL?". It requires **both**
     ///     acknowledgements — upstream's online-services policy and the fork's cross-border notice — and the device
     ///     switch to be off, so a user who declined either one (or flipped the switch) keeps every SECTL path closed:
-    ///     sign-in, heartbeat, cloud backup, online status, usage counters, the version report, announcements, and
-    ///     formal notarization.
+    ///     sign-in, heartbeat, cloud backup, online status, usage counters, the version report, and announcements.
+    ///     It deliberately does not gate formal notarization any more: the online draw path runs on this fork's own
+    ///     witness service, which is not a SECTL service.
     /// </summary>
     public static bool IsEgressAllowed(MainConfigHandler configHandler) =>
         !IsEgressSwitchOff()
@@ -55,11 +56,11 @@ public static class SectlTrafficPolicy
         && IsServicesPolicyAccepted(configHandler);
 
     /// <summary>
-    ///     Ordinary-draw replay attestation is now uploaded to the fork's own witness service
+    ///     Ordinary-draw replay attestation is uploaded to the fork's own witness service
     ///     (<c>witness.yeyixiao.com</c>), which is not a SECTL service, so only the user's explicit choice gates
-    ///     it. <see cref="AttestationUploadMode.Unset" /> means the user has not been asked yet and must not
-    ///     upload. The SECTL egress switch and the cross-border notice still gate every SECTL path — including
-    ///     formal notarization, which stays on <c>fair.sectl.cn</c>.
+    ///     it; formal online draws use the same witness and are gated by the explicit mode selection instead.
+    ///     <see cref="AttestationUploadMode.Unset" /> means the user has not been asked yet and must not upload.
+    ///     The SECTL egress switch and the cross-border notice still gate every SECTL path.
     /// </summary>
     public static bool IsAttestationUploadSelected(MainConfigHandler configHandler) =>
         configHandler.Data.General.Verification.AttestationUpload == AttestationUploadMode.Enabled;

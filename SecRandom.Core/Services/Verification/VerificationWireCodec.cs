@@ -22,7 +22,7 @@ public static class VerificationWireCodec
     public const string AlgorithmId = StudentAlgorithmId;
 
     /// <summary>
-    ///     Engine version committed by the published algorithm specifications used for formal notarization.
+    ///     Engine version committed by the published algorithm specifications used for online draws.
     ///     Ordinary offline proofs keep <see cref="AlgorithmEngineVersion"/> for compatibility with deployed
     ///     verifiers; formal v3 requests use this newer publication generation.
     /// </summary>
@@ -43,7 +43,7 @@ public static class VerificationWireCodec
     ///     <c>fairness.historyScope</c> — the anonymous audit payload can now say that a candidate's
     ///     <c>historyCount</c>/<c>lastDrawnUtc</c> came from a course, a history record group, or both, instead of the
     ///     whole profile history. A 3.3-era verifier would read those narrowed counts as global history, which is why
-    ///     the scope declaration needs its own engine version and why <c>fair.sectl.cn</c> must accept 3.4.0 before a
+    ///     the scope declaration needs its own engine version and why the witness must accept 3.4.0 before a
     ///     build that emits it is released. Proofs already stamped 3.3.0 and earlier keep replaying under their own
     ///     branch.
     /// </remarks>

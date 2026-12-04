@@ -24,8 +24,8 @@ public sealed class FirstRunOobeService(MainConfigHandler configHandler)
     {
         var basic = configHandler.Data.General.Basic;
         // The SECTL online-services acknowledgement is intentionally NOT part of this gate: it is optional
-        // during first-run setup and only becomes mandatory at the point of use (formal notarization or the
-        // telemetry/online-status channels), where SecRandomServicesConsent enforces it with its own dialog.
+        // during first-run setup and only becomes mandatory at the point of use (the telemetry/online-status
+        // channels), where SecRandomServicesConsent enforces it with its own dialog.
         return basic.GuideCompleted &&
                 (Math.Max(basic.AcceptedGplVersion, basic.AcceptedEulaVersion) < CurrentGplVersion ||
                   basic.AcceptedPrivacyPolicyVersion < CurrentPrivacyPolicyVersion ||

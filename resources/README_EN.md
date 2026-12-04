@@ -49,7 +49,7 @@ These are the capabilities this fork adds on top of upstream SecRandom. The sect
 12. **Courseware markers** — a QR code pasted onto a slide starts the draw with the parameters it carries when that slide is shown, so a presentation clicker only has to turn pages.
 13. **Proof details** — shows the same public parameters the verification view shows, under a notice that they are what the file claims rather than a conclusion checked locally.
 14. **Resizable result card** — the floating result card can be dragged and resized from any edge or corner, remembers its size, and works with touch.
-15. **Self-hosted witness and reference records** — ordinary draw proofs can be submitted to this fork's own witness service for replay verification and signing (never by default, always switchable off); with an external randomness source enabled, a reference record that can be checked against the published pulse is stored alongside. Formal notarization still follows the upstream flow.
+15. **Self-hosted witness and reference records** — ordinary draw proofs can be submitted to this fork's own witness service for replay verification and signing (never by default, always switchable off); with an external randomness source enabled, a reference record that can be checked against the published pulse is stored alongside. Formal mode now uses the same service's online draw: the service locks the anonymous request, supplies random material, calculates the result and signs a proof, labeled "online draw" throughout the UI.
 
 ## Features
 

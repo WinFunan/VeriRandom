@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using SecRandom.Core.Enums;
 using SecRandom.Core.Models.Verification;
 using SecRandom.Core.Services.Draw;
 using SecRandom.Core.Services.Security.Fido2;
@@ -88,6 +90,71 @@ public sealed class WitnessLiveTests
         Assert.Equal(proof.Chain!.SelfHash, upHead.GetProperty("headHash").GetString());
         Assert.True(ownHead.GetProperty("headIndex").GetInt64() >= 1);
         Assert.Equal(own.Chain.SelfHash, ownHead.GetProperty("headHash").GetString());
+    }
+
+    /// <summary>
+    ///     Exercises the online-draw endpoint with the exact request the app builds. This is the only way to prove
+    ///     the client's specification/context/commitment fields are accepted by the deployed witness; the local
+    ///     request-shape test cannot see a server-side serializer mismatch.
+    /// </summary>
+    [Fact]
+    public async Task PerformsAnOnlineDrawAgainstTheLiveService()
+    {
+        if (Environment.GetEnvironmentVariable("VERIRANDOM_WITNESS_LIVE") != "1")
+            Assert.Skip("Set VERIRANDOM_WITNESS_LIVE=1 to run the live witness smoke test.");
+
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var clientId = Guid.NewGuid().ToString("D");
+        var candidates = Enumerable.Range(0, 3)
+            .Select(_ => new VerificationCandidate(Guid.NewGuid(), 0, 1_000_000, false))
+            .ToArray();
+        var input = new VerificationDrawInput
+        {
+            Kind = VerificationDrawKind.Student,
+            SamplingMode = VerificationSamplingMode.HistoryBalancedWeighted,
+            AlgorithmProfile = VerificationAlgorithmProfile.StudentFairNoRepeat,
+            Count = 1,
+            Candidates = candidates,
+            AuditPayload = Encoding.UTF8.GetBytes(
+                """{"format":"secrandom-anonymous-audit/v2","operation":"roll-call","requestedCount":1,"candidateCount":3}"""),
+            DrawModeToken = "no-repeat",
+            HistoryScope = "global"
+        };
+        var request = VerificationDrawCoordinator.CreateFormalNotarizationRequest(
+            input,
+            Guid.NewGuid(),
+            parentProofId: null,
+            VerificationWireCodec.ComputeInputHash(input),
+            clientNonce: WitnessClient.ToBase64Url(RandomNumberGenerator.GetBytes(32)),
+            channel: "roll-call",
+            settingsType: DrawSettingsType.RollCall.ToString(),
+            rosterKind: "student",
+            rosterEntryCount: candidates.Length,
+            rosterDigest: "test-roster-digest",
+            chainIndex: null,
+            chainHash: null);
+
+        using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
+        var (status, body) = await PostWithRetryAsync(
+            http, "v1/online-draws",
+            () => JsonContent.Create(request, options: JsonOptions), clientId, cancellationToken);
+        Assert.True(status is >= 200 and < 300, $"witness returned {status}: {body}");
+
+        var envelope = JsonSerializer.Deserialize<FormalNotarizationResponse>(body, JsonOptions)
+                       ?? throw new InvalidDataException("The witness returned an empty online-draw response.");
+        Assert.Equal(VerificationProofMode.OnlineWitnessed, envelope.Proof.Mode);
+        Assert.Equal(request.ProofId, envelope.Proof.ProofId);
+        Assert.Equal(request.AlgorithmSpecId, envelope.Proof.AlgorithmSpecId);
+        Assert.Equal(request.CandidatePoolCommitment, envelope.Proof.CandidatePoolCommitment);
+        Assert.Equal(request.RosterDigest, envelope.Proof.Context?.Roster.Digest);
+        Assert.False(string.IsNullOrWhiteSpace(envelope.Proof.Witness?.Receipt));
+        Assert.False(string.IsNullOrWhiteSpace(envelope.Entropy));
+        Assert.False(string.IsNullOrWhiteSpace(envelope.Seed));
+
+        var replay = new ManagedVerificationKernel().Draw(input, WitnessClient.DeriveFormalSeed(envelope.Proof));
+        Assert.Equal(
+            replay.Winners.Select(winner => winner.RecordId),
+            envelope.Proof.Result.WinnerRecordIds);
     }
 
     /// <summary>

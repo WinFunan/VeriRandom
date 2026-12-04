@@ -18,7 +18,7 @@ public sealed record class DrawProof
     /// </summary>
     public const string FormatV2 = "secrandom-draw-proof/v2";
 
-    /// <summary>Formal notarization extension with algorithm publication and lock commitments.</summary>
+    /// <summary>Online-draw extension with algorithm publication and lock commitments.</summary>
     public const string FormatV3 = "secrandom-draw-proof/v3";
 
     [JsonPropertyName("format")]

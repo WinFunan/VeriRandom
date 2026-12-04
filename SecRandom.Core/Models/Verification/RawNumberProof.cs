@@ -18,7 +18,7 @@ namespace SecRandom.Core.Models.Verification;
 ///         recompute the value is recorded, so the file can be checked later instead of merely believed.
 ///     </para>
 ///     <para>
-///         It is also never submitted to <c>fair.sectl.cn</c>: that service validates an anonymous audit payload against
+///         It is also never submitted to the witness service: that service validates an anonymous audit payload against
 ///         a fixed property allow-list and a fixed set of algorithm ids, and a raw number has neither a roster nor a
 ///         draw payload to describe. Sending one would produce a permanent attestation failure, not extra trust.
 ///     </para>

@@ -16,13 +16,13 @@
     <value>検証可能な抽選モード</value>
   </data>
   <data name="S_VerificationMode_D">
-    <value>通常モードはオフラインでローカル抽選し、後で手動検証でき、正式公証モードではサーバーが候補プールを固定し、乱数材料を生成して結果を計算します</value>
+    <value>通常モードはオフラインでローカル抽選し、後で手動検証できます。オンライン抽選モードでは本フォークのウィットネスサービスが候補プールを固定し、乱数材料を生成して結果を計算し、完了後の証明はオンライン抽選として表示されます</value>
   </data>
   <data name="O_VerificationMode_Local">
     <value>通常モード</value>
   </data>
   <data name="O_VerificationMode_Server">
-    <value>正式公証モード</value>
+    <value>オンライン抽選モード</value>
   </data>
   <data name="C_ModeConfirmTitle">
     <value>検証可能な抽選モードを切り替え</value>
@@ -46,19 +46,17 @@
 抽選前のローカルアプリ、実際の名簿、乱数種が変更されていないことや、事前に何度も試して結果を選んでいないこと、抽選前に名簿を絞り込んでいないことは証明できません。</value>
   </data>
   <data name="M_ModeConfirmFormal" xml:space="preserve">
-    <value>以下は SecRandom（上流プロジェクト）による説明で、句読点を少し調整し注記を加えたものです
+    <value>「オンライン抽選」モードは、まず今回の匿名候補プール・重み・ルールを本フォークのウィットネスサービス（witness.yeyixiao.com）へ送信します。その後サーバーがリクエストを固定し、自身の乱数生成器で乱数材料を用意し、最終結果を計算して「オンライン抽選」証明を署名します
 
-「正式公証」モードは、まず今回の匿名候補プール・重み・ルールを fair.sectl.cn に固定します。その後サーバーが乱数材料を生成し、最終結果を計算して「不変の公式証明」（ここでは本製品の上流製品を管理する非法人組織 SECTL を指します）を保存します
-
-通信障害、切断、サービス停止、端末故障その他の不可抗力によりサーバーの完了証明が得られない場合、この「正式公証」はローカルの代替結果を生成せず、通常モードへ自動的に切り替わることもありません。サーバーが固定を確認した後は、候補プール、重み、ルール、乱数材料、結果を同一フロー内で置換・追加抽選・再計算することはできません。新しい抽選は別の独立した「公証」としてのみ行えます
+通信障害、切断、サービス停止、端末故障その他の不可抗力によりサーバーの完了証明が得られない場合、この「オンライン抽選」はローカルの代替結果を生成せず、通常モードへ自動的に切り替わることもありません。サーバーが固定を確認した後は、候補プール、重み、ルール、乱数材料、結果を同一フロー内で置換・追加抽選・再計算することはできません。新しい抽選は別の独立した「オンライン抽選」としてのみ行えます
 
 これにより、固定されたフロー内でローカル抽選コード、乱数種、結果ファイルが置換されることを防げますが、現実の名簿が完全かつ真正であることや、送信前に候補プールが人為的に絞り込まれていないことは依然として証明できません</value>
   </data>
   <data name="M_ModeConfirmFormalNoticeTitle" xml:space="preserve">
-    <value>注意</value>
+    <value>説明</value>
   </data>
   <data name="M_ModeConfirmFormalNotice" xml:space="preserve">
-    <value>この機能は上流の SecRandom が提供するもので、上流が「正式公証」と命名しています。この名称は上流による自機能の説明であり、VeriRandom がその法的性質や効力について評価するものではありません。この機能を利用すると、データは SECTL のサーバーへ送信され、SecRandom の利用規約とプライバシーポリシーが適用されます。機能の具体的な仕組みと効力については SECTL の公式説明を基準にしてください。このビルドでは、この機能に含まれる仕組みは SecRandom 中央サーバーを「唯一の信頼」根としています。「唯一」などの限定的な表現は客観的な技術記述であり、明示的または暗示的な評価を構成しません</value>
+    <value>「オンライン抽選」は本フォークのウィットネスサービスが提供するもので、SECTL のサービスではなく、法律上の公証でもありません。送信されるのは匿名候補プール、重み、ルール、名簿レコード対応ダイジェスト、コンテキストのみで、氏名・学籍番号・抽選結果以外の個人情報は送信されません。利用前に実際の要件を満たすか確認してください</value>
   </data>
   <data name="M_ModeConfirmFormalWarning" xml:space="preserve">
     <value>法的効力を要する証明として用いる前に、この機能が要件に正確に適合するかを厳密に確認することを推奨します</value>
@@ -462,7 +460,7 @@
     <value>種類：{0}；記録された当選 {1}；候補 {2}；ファイル：{3}{4}</value>
   </data>
   <data name="M_ProofReplay_NotReplayable" xml:space="preserve">
-    <value>（正式公証はローカルファイルから再現できません：乱数材料はサーバー署名済みのロックに由来します）</value>
+    <value>（オンライン抽選はローカルファイルから再現できません：乱数材料はサーバー署名済みのロックに由来します）</value>
   </data>
   <data name="M_ProofReplay_RosterFailed" xml:space="preserve">
     <value>名簿を読み込めませんでした：{0}</value>
@@ -477,7 +475,7 @@
     <value>再現不一致：同じ入力から異なる結果が得られました</value>
   </data>
   <data name="M_ProofReplay_NoLocalSeed" xml:space="preserve">
-    <value>再現できません：正式公証の乱数材料は端末上にありません</value>
+    <value>再現できません：オンライン抽選の乱数材料は端末上にありません</value>
   </data>
   <data name="M_ProofReplay_Unsupported" xml:space="preserve">
     <value>再現できません：この証明のペイロードまたはエンジン版数は未対応です</value>
@@ -585,7 +583,7 @@
     <value>通常モード：ローカルで再現可能な証明</value>
   </data>
   <data name="M_ProofDetail_ModeOnline" xml:space="preserve">
-    <value>正式公証：サーバー側の立会いロック</value>
+    <value>オンライン抽選：サーバーで計算・署名</value>
   </data>
   <data name="M_ProofDetail_SamplingFair" xml:space="preserve">
     <value>履歴公平な重み付け・非復元</value>
@@ -699,19 +697,19 @@
     <value>授業の進行を優先</value>
   </data>
   <data name="S_PrioritizeClass_D" xml:space="preserve">
-    <value>正式な公証またはビーコンが利用できない場合、またはいずれかの段階が 1 秒を超えた場合に、抽選を失敗させず ビーコン → random.org → ローカル熵 の順に切り替えます</value>
+    <value>オンライン抽選またはビーコンが利用できない場合、またはいずれかの段階が 1 秒を超えた場合に、抽選を失敗させず ビーコン → random.org → ローカル熵 の順に切り替えます</value>
   </data>
   <data name="M_PrioritizeClassWarning" xml:space="preserve">
-    <value>信頼性が低下する可能性があります：切り替えた抽選はサーバーで固定された正式公証ではなくなり、ローカル熵まで切り替わった場合は熵源が差し替えられていないことを示せません。証明には実際に使った来源が記録されますが、選択したモードより弱い可能性があります</value>
+    <value>信頼性が低下する可能性があります：切り替えた抽選はサーバーで固定されたオンライン抽選ではなくなり、ローカル熵まで切り替わった場合は熵源が差し替えられていないことを示せません。証明には実際に使った来源が記録されますが、選択したモードより弱い可能性があります</value>
   </data>
   <data name="M_FormalNotarizationUnsupportedForOrchestration" xml:space="preserve">
-    <value>正式公証では編成抽選を利用できません。ランダムまたは公平抽選に切り替えて再試行してください</value>
+    <value>オンライン抽選では編成抽選を利用できません。ランダムまたは公平抽選に切り替えて再試行してください</value>
   </data>
   <data name="M_FormalNotarizationRosterMissing" xml:space="preserve">
-    <value>正式公証には現在の抽選名簿と一致する名簿ダイジェストが必要です</value>
+    <value>オンライン抽選には現在の抽選名簿と一致する名簿ダイジェストが必要です</value>
   </data>
   <data name="M_FormalNotarizationAlgorithmUnsupported" xml:space="preserve">
-    <value>選択したアルゴリズムは正式公証に登録されていません</value>
+    <value>選択したアルゴリズムはオンライン抽選に登録されていません</value>
   </data>
   <data name="C_OpenProofPlayback">
     <value>証明デモセンターを開く</value>
