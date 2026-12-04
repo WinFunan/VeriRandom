@@ -2823,6 +2823,7 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 | `SecRandom/Langs/SettingsPages/General/Verification/Resources*.resx` | 模式名、说明、确认弹窗、证明详情、回放提示、优先保障课堂提示统一改为“在线抽取 / online draw / オンライン抽選”，并删除 `fair.sectl.cn` 与 SECTL 正式公证描述 |
 | `SecRandom/Langs/FirstRunOobe/Resources*.resx`、`SecRandom/Langs/SettingsPages/General/Privacy/Resources*.resx` | 首次引导与隐私页把正式公证从 SECTL 功能清单移出，明确在线抽取与普通存证使用本分支自建见证服务；SECTL 出境开关不再声称关闭它们 |
 | `SecRandom.Core.Tests/FormalOnlineDrawRequestTests.cs`（新增） | 钉住请求必须携带算法规格、候选池承诺、名单摘要、上下文、`server-csprng` 与零种子帧；并验证序列化字段名 |
+| `SecRandom/Services/FirstRun/FirstRunOobeService.cs` | `CurrentVerificationNoticeVersion` 从 1 升到 2：首次运行须知中的正式模式说明已改为在线抽取，已接受旧须知的用户需要重新确认一次 |
 
 ### 边界
 

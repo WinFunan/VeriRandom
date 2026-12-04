@@ -8,7 +8,7 @@ public sealed class FirstRunOobeService(MainConfigHandler configHandler)
 {
     public const int CurrentPrivacyPolicyVersion = 1;
     public const int CurrentGplVersion = 1;
-    public const int CurrentVerificationNoticeVersion = 1;
+    public const int CurrentVerificationNoticeVersion = 2;
     public const int CurrentSecRandomServicesVersion = 1;
 
     // Cross-border data transfer notice: SECTL's servers are outside mainland China, so a separate
