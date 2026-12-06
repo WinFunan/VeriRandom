@@ -96,6 +96,7 @@ internal static class DrawAnimationHelper
             }
             catch (OperationCanceledException)
             {
+                ResetIfCurrent(target, token);
                 return;
             }
         }
@@ -115,11 +116,29 @@ internal static class DrawAnimationHelper
         }
         catch (OperationCanceledException)
         {
+            // A newer animation may have replaced this one. Only the animation that still owns the target
+            // restores it; resetting after a replacement would make the replacement flash back to opacity 1.
+            ResetIfCurrent(target, token);
             return;
         }
         finally
         {
             ClearToken(target, token);
+        }
+
+        ResetTarget(target);
+    }
+
+    /// <summary>
+    ///     Restores a canceled animation only while it still owns the target. Cancellation usually means a
+    ///     newer preview/reveal replaced it; that newer animation is responsible for the final opacity.
+    /// </summary>
+    private static void ResetIfCurrent(Control target, CancellationToken token)
+    {
+        lock (AnimationTokens)
+        {
+            if (!AnimationTokens.TryGetValue(target, out var current) || current.Token != token)
+                return;
         }
 
         ResetTarget(target);

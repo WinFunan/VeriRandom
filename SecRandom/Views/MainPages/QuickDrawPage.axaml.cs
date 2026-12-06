@@ -310,6 +310,11 @@ public partial class QuickDrawPage : UserControl
         {
             if (propertyName == nameof(QuickDrawPageViewModel.PreviewAnimationRevision))
             {
+                // Do not let a preview frame queued before the reveal overwrite the finished result with a
+                // fresh preview animation once the draw has already ended.
+                if (!ViewModel.IsDrawing)
+                    return;
+
                 CancelAutoClose();
                 _autoCloseRevision++;
                 await WaitForResultPresenterLayoutAsync();
@@ -328,6 +333,7 @@ public partial class QuickDrawPage : UserControl
                 await WaitForResultPresenterLayoutAsync();
                 if (_isUnloaded || autoCloseRevision != _autoCloseRevision)
                     return;
+                ResultPresentationBridge.RestoreHostResult(_resultPresenter);
                 if (await TryPresentAsync(DrawPresentationPhase.Reveal))
                 {
                     await CloseAfterDelayAsync(autoCloseRevision);
@@ -350,6 +356,7 @@ public partial class QuickDrawPage : UserControl
                 await WaitForResultPresenterLayoutAsync();
                 if (_isUnloaded || autoCloseRevision != _autoCloseRevision)
                     return;
+                ResultPresentationBridge.RestoreHostResult(_resultPresenter);
                 if (await TryPresentAsync(DrawPresentationPhase.Reveal))
                 {
                     await CloseAfterDelayAsync(autoCloseRevision);

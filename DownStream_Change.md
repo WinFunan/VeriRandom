@@ -2875,3 +2875,34 @@ while attempting to activate 'SecRandom.Services.Ipc.ProtocolCommandRouter'.
 
 - `SecRandom.Desktop` Release 构建 0 错误。
 - 该缺陷属于 DI 注册缺失，编译器不报；需在实际 URI/IPC 触发路径或完整 Host 启动后验证。当前修复恢复了上游的完整注册块。
+
+## 97. 修复主界面抽取后结果姓名偶发消失
+
+### 症状
+
+点名抽取完成后，结果区偶尔只显示卡片/空白，姓名文本不可见；重新抽取或改一次显示设置后恢复。属偶发，和抽取结果、名单内容无关。
+
+### 原因
+
+- 预览帧会为每一帧触发 `PreviewAnimationRevision`，结果区把每次通知都 `Post` 到 UI 线程执行 `DrawAnimationHelper.PreviewAsync`。当抽取结束、结果项替换为新对象时，队列里仍可能残留上一轮的预览动画。
+- `DrawAnimationHelper` 用 `target.Opacity = 0` 作为动画起点；动画被新一轮动画取消时，旧的 `AnimateAsync` 直接 `return`，没有恢复目标透明度。若最后残留的是预览动画、且没有新的 reveal 动画接手，结果项会停在 `Opacity=0`，姓名与卡片一起不可见。
+- 插件展示在预览阶段选择 `HideHostResult` 时，会隐藏整个宿主结果区；re-lottery/结果阶段没有统一恢复，也会造成姓名消失。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/Helpers/DrawAnimationHelper.cs` | 取消动画时仅在它仍拥有该控件时才恢复（`ResetIfCurrent`）；被新动画替换时由新动画负责最终透明度，不再让旧动画把新动画的状态覆盖回 1 |
+| `SecRandom/Views/MainPages/RollCallResultPresenter.axaml.cs` | 结果阶段先恢复被插件隐藏的宿主结果；队列里过期的预览动画在 `IsDrawing == false` 时直接跳过 |
+| `SecRandom/Views/MainPages/LotteryResultPresenter.axaml.cs`、`QuickDrawPage.axaml.cs` | 同样的保护：结果揭示前恢复宿主结果，抽取结束后不再启动残留预览动画 |
+
+### 边界
+
+- 不改变抽取、提交、证明或结果数据；只影响结果区的动画生命周期。
+- 动画被取消后要么由新动画接管并最终恢复为 `Opacity=1`，要么在自己仍拥有控件时立即恢复；不会把“透明”作为永久状态。
+- 插件仍可在 reveal 阶段主动隐藏宿主结果，这是插件自己的展示决定。
+
+### 验证
+
+- `SecRandom.Desktop` Release 构建 0 错误。
+- 动画竞态没有自动化 UI 测试覆盖；修复点由代码路径约束（取消时归属检查 + 结果阶段跳过过期预览）保证，建议在开启动画、连续快速抽取时手工回归。

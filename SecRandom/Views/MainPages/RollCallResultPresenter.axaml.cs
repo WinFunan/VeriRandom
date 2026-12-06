@@ -60,6 +60,12 @@ public sealed partial class RollCallResultPresenter : UserControl
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render).GetTask();
                 if (e.PropertyName == nameof(RollCallPageViewModel.PreviewAnimationRevision))
                 {
+                    // Preview revisions are posted one per animation frame. If the draw has already finished,
+                    // an older queued revision must not start after the reveal: it would reset the final result
+                    // items to opacity 0, and a later reveal may already have been consumed.
+                    if (!viewModel.IsDrawing)
+                        return;
+
                     ResultPresentationBridge.RestoreHostResult(_resultPresenter);
                     if (await ResultPresentationBridge.TryPresentAsync(
                             BuildPresentationRequest(viewModel, DrawPresentationPhase.Preview), _resultPresenter))
@@ -70,6 +76,9 @@ public sealed partial class RollCallResultPresenter : UserControl
                 }
                 else if (e.PropertyName == nameof(RollCallPageViewModel.ResultAnimationRevision))
                 {
+                    // A plugin preview may have hidden the host result. Reveal must restore it first so the
+                    // built-in presenter is visible whenever the plugin does not claim the reveal as well.
+                    ResultPresentationBridge.RestoreHostResult(_resultPresenter);
                     if (await ResultPresentationBridge.TryPresentAsync(
                             BuildPresentationRequest(viewModel, DrawPresentationPhase.Reveal), _resultPresenter))
                         return;

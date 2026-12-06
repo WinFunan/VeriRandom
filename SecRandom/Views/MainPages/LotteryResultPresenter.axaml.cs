@@ -60,6 +60,11 @@ public sealed partial class LotteryResultPresenter : UserControl
                 await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Render).GetTask();
                 if (e.PropertyName == nameof(LotteryPageViewModel.PreviewAnimationRevision))
                 {
+                    // A preview revision queued before the reveal must not run after the draw ended; it would
+                    // start the preview animation on the final items and leave them transparent.
+                    if (!viewModel.IsDrawing)
+                        return;
+
                     ResultPresentationBridge.RestoreHostResult(_resultPresenter);
                     if (await ResultPresentationBridge.TryPresentAsync(
                             BuildPresentationRequest(viewModel, DrawPresentationPhase.Preview), _resultPresenter))
@@ -70,6 +75,7 @@ public sealed partial class LotteryResultPresenter : UserControl
                 }
                 else if (e.PropertyName == nameof(LotteryPageViewModel.ResultAnimationRevision))
                 {
+                    ResultPresentationBridge.RestoreHostResult(_resultPresenter);
                     if (await ResultPresentationBridge.TryPresentAsync(
                             BuildPresentationRequest(viewModel, DrawPresentationPhase.Reveal), _resultPresenter))
                         return;
