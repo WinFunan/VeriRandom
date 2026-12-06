@@ -1679,6 +1679,10 @@ public partial class App : Application
                 services.AddSingleton<IUpdateNotificationService, UpdateNotificationService>();
                 services.AddHostedService<UpdateScheduler>();
                 services.AddSingleton<ProtocolCommandRouter>();
+                // ProtocolCommandRouter resolves PageRouteResolver for its page-navigation commands. Register it
+                // for every host shape so an ordinary URI/IPC command can never fail service resolution; the v2
+                // automation pipe below is desktop-only because it depends on the control-node handlers and pipes.
+                services.AddSingleton<PageRouteResolver>();
                 services.AddSingleton<ISpeechProvider, SystemSpeechProvider>();
                 services.AddSingleton<ISpeechProvider, EdgeTtsSpeechProvider>();
                 services.AddHttpClient("omnitts", client => client.Timeout = TimeSpan.FromSeconds(30))
@@ -1763,6 +1767,19 @@ public partial class App : Application
                     services.AddSingleton<ControlRosterReadHandler>();
                     services.AddSingleton<ControlRosterListHandler>();
                     services.AddSingleton<ControlSettingsReadHandler>();
+                    // v2 自动化管道：与集控读/写处理器共用同一套校验与 UI 线程边界。
+                    // 仅桌面启用：Android/iOS 没有本次进程的命名管道，平板只需要控制节点而无需自动化 IPC。
+                    if (!isMobile)
+                    {
+                        services.AddSingleton(SingleInstanceService.Instance);
+                        services.AddSingleton<AutomationEventBus>();
+                        services.AddSingleton<IpcAuditLogger>();
+                        services.AddSingleton<AutomationCommandRegistry>();
+                        services.AddSingleton<AutomationEventServer>();
+                        services.AddHostedService(provider => provider.GetRequiredService<AutomationEventServer>());
+                        services.AddSingleton<AutomationIpcServer>();
+                        services.AddHostedService(provider => provider.GetRequiredService<AutomationIpcServer>());
+                    }
                     // 远程抽取：解析/闸门/回执在 ControlDrawTriggerHandler 里（可脱离界面单测），
                     // 真正动手的那一步在 ControlPageDrawExecutor 里（要回到 UI 线程）。
                     services.AddSingleton<IControlDrawExecutor, ControlPageDrawExecutor>();

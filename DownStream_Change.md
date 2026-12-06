@@ -2839,3 +2839,39 @@ var fingerprint = ConfigSignature.Fingerprint(document.PublicKey);   // 总是�
 - `FormalOnlineDrawRequestTests` 2/2 通过。
 - 本机 witness 无法启动：Windows CNG 在 `PfxSigningKeyProvider.GenerateKey` 处报“占位程序接收到错误数据”，与仓库既有 CNG 基线一致；服务端在线抽取测试已在 witness 仓覆盖。
 - 新增可选 `WitnessLiveTests.PerformsAnOnlineDrawAgainstTheLiveService`（`VERIRANDOM_WITNESS_LIVE=1`）。当前部署的 `witness.yeyixiao.com` 对 `POST /v1/online-draws` 与 `/v1/notarizations` 均返回 404，而 `/v1/proofs/attest` 正常返回 400（说明仅在线抽取路由尚未部署）；待服务端发布后该测试才会真正通过，客户端请求契约已由上述离线测试钉住。
+
+## 96. 修复 URI/IPC 自动化命令因缺少页面路由服务而崩溃
+
+### 症状
+
+使用 `verirandom://` URI 触发闪抽（以及其他经过 `ProtocolCommandRouter` 的 URL/IPC 命令）时应用崩溃：
+
+```text
+Unable to resolve service for type 'SecRandom.Services.Ipc.PageRouteResolver'
+while attempting to activate 'SecRandom.Services.Ipc.ProtocolCommandRouter'.
+```
+
+崩溃发生在 `App.HandleProtocolUri` 调用 `IAppHost.GetService<ProtocolCommandRouter>()` 时。
+
+### 原因
+
+- 上游在桌面/平板控制节点分支内注册了完整的 v2 自动化管道：`SingleInstanceService.Instance`、`PageRouteResolver`、`AutomationEventBus`、`IpcAuditLogger`、`AutomationCommandRegistry`、`AutomationEventServer`、`AutomationIpcServer`。
+- 本分支合并 v3.2.0 时丢失了这段注册，但 `ProtocolCommandRouter` 的构造函数仍依赖 `PageRouteResolver`，因此第一次解析路由器就抛 `InvalidOperationException`。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/App.axaml.cs` | 在 `hostShape.RunsControlNode` 分支、`ControlSettingsReadHandler` 之后恢复上游的 v2 自动化管道注册，包含 `PageRouteResolver`、事件总线/审计记录器/命令注册表/事件服务/IPC 服务及两个 `IHostedService` |
+| `SecRandom/AGENTS.md` | 记录「`ProtocolCommandRouter` 依赖 `PageRouteResolver`，v2 自动化管道必须在 `RunsControlNode` 分支整体注册」的约束 |
+
+### 边界
+
+- 只影响桌面/平板（`RunsControlNode`）的 IPC/URL 命令解析；手机仍不注册控制节点与自动化管道，也不走 `OnIpcRequestReceived`。
+- 恢复的是上游既有管道，不改变命令路由、鉴权、页面解析或事件协议。
+- 不涉及闪抽本身的抽取逻辑；修复后 URI 闪抽应能正常进入原有的安全验证/抽取流程。
+
+### 验证
+
+- `SecRandom.Desktop` Release 构建 0 错误。
+- 该缺陷属于 DI 注册缺失，编译器不报；需在实际 URI/IPC 触发路径或完整 Host 启动后验证。当前修复恢复了上游的完整注册块。
