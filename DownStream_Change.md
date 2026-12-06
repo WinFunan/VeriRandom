@@ -2892,7 +2892,7 @@ while attempting to activate 'SecRandom.Services.Ipc.ProtocolCommandRouter'.
 
 | 位置 | 改动 |
 |---|---|
-| `SecRandom/Helpers/DrawAnimationHelper.cs` | 取消动画时仅在它仍拥有该控件时才恢复（`ResetIfCurrent`）；被新动画替换时由新动画负责最终透明度，不再让旧动画把新动画的状态覆盖回 1 |
+| `SecRandom/Helpers/DrawAnimationHelper.cs` | 取消动画时仅在它仍拥有该控件时才恢复（`ResetIfCurrent`）；被新动画替换时由新动画负责最终透明度；每个已排队的动画帧在应用前再检查 token，过期帧直接丢弃，不能再把新动画的透明度覆盖成 0；正常结束时也只有仍拥有控件的那一个动画才做最终恢复 |
 | `SecRandom/Views/MainPages/RollCallResultPresenter.axaml.cs` | 结果阶段先恢复被插件隐藏的宿主结果；队列里过期的预览动画在 `IsDrawing == false` 时直接跳过 |
 | `SecRandom/Views/MainPages/LotteryResultPresenter.axaml.cs`、`QuickDrawPage.axaml.cs` | 同样的保护：结果揭示前恢复宿主结果，抽取结束后不再启动残留预览动画 |
 

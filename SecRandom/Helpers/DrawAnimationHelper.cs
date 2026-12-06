@@ -86,7 +86,7 @@ internal static class DrawAnimationHelper
         var token = ReplaceToken(target);
         var transformGroup = BuildTransformGroup(style);
         var startOpacity = ResolveStartOpacity(style);
-        await ApplyAnimationFrameAsync(target, transformGroup, style, 0, startOpacity).ConfigureAwait(true);
+        await ApplyAnimationFrameAsync(target, transformGroup, style, 0, startOpacity, token).ConfigureAwait(true);
 
         if (delayMs > 0)
         {
@@ -108,7 +108,7 @@ internal static class DrawAnimationHelper
             {
                 token.ThrowIfCancellationRequested();
                 var progress = (double)i / steps;
-                await ApplyAnimationFrameAsync(target, transformGroup, style, progress, startOpacity)
+                await ApplyAnimationFrameAsync(target, transformGroup, style, progress, startOpacity, token)
                     .ConfigureAwait(true);
                 await Task.Delay(AnimationFramePolicy.ResolveFrameDelayMs(durationMs, steps), token)
                     .ConfigureAwait(true);
@@ -123,10 +123,13 @@ internal static class DrawAnimationHelper
         }
         finally
         {
-            ClearToken(target, token);
+            // Only the animation that still owns the control may leave it in its final state. If a newer
+            // animation replaced this one, it owns the opacity and a late reset here would cancel/overwrite it.
+            if (IsCurrent(target, token))
+                ResetTarget(target);
+            else
+                ClearToken(target, token);
         }
-
-        ResetTarget(target);
     }
 
     /// <summary>
@@ -135,13 +138,16 @@ internal static class DrawAnimationHelper
     /// </summary>
     private static void ResetIfCurrent(Control target, CancellationToken token)
     {
-        lock (AnimationTokens)
-        {
-            if (!AnimationTokens.TryGetValue(target, out var current) || current.Token != token)
-                return;
-        }
+        if (!IsCurrent(target, token))
+            return;
 
         ResetTarget(target);
+    }
+
+    private static bool IsCurrent(Control target, CancellationToken token)
+    {
+        lock (AnimationTokens)
+            return AnimationTokens.TryGetValue(target, out var current) && current.Token == token;
     }
 
     private static Task ApplyAnimationFrameAsync(
@@ -149,10 +155,16 @@ internal static class DrawAnimationHelper
         TransformGroup transformGroup,
         DrawAnimationStyleMode style,
         double progress,
-        double startOpacity)
+        double startOpacity,
+        CancellationToken token)
     {
         return Dispatcher.UIThread.InvokeAsync(() =>
         {
+            // A frame may already be queued when a newer animation replaces this one. Applying it then would
+            // overwrite the newer opacity/transform, so only the token that still owns the target may draw.
+            if (!IsCurrent(target, token))
+                return;
+
             var eased = EaseOut(progress);
             target.RenderTransformOrigin = RelativePoint.Center;
             target.RenderTransform = transformGroup;
