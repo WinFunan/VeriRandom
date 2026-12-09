@@ -17,6 +17,7 @@ using SecRandom.Services.Security;
 using SecRandom.Services.Profiles;
 using SecRandom.Services;
 using SecRandom.ViewModels.MainPages;
+using SecRandom.Views;
 using LR = SecRandom.Langs.Ipc.Resources;
 
 namespace SecRandom.Services.Ipc;
@@ -59,7 +60,18 @@ public sealed class ProtocolCommandRouter(
 
     public async Task HandleUrlAsync(string url)
     {
-        await HandleAsync(url, true, CancellationToken.None).ConfigureAwait(false);
+        var response = await HandleAsync(url, true, CancellationToken.None).ConfigureAwait(false);
+        if (response.Success && response.Result?.Status != "error")
+            return;
+
+        // A URL is opened by the OS/browser, so there is no caller to read this envelope. Surface the reason
+        // instead of leaving a classroom with a link that appears to do nothing.
+        var message = response.Error?.Message ?? response.Result?.Message;
+        if (string.IsNullOrWhiteSpace(message))
+            return;
+
+        Dispatcher.UIThread.Post(() =>
+            MainView.ShowToast(message, FluentAvalonia.UI.Controls.FAInfoBarSeverity.Warning));
     }
 
     private async Task<IpcResponseEnvelope> HandleAsync(string value, bool isUrlActivation, CancellationToken cancellationToken)
@@ -104,7 +116,11 @@ public sealed class ProtocolCommandRouter(
 ///     否则网页里一个 <c>secrandom://</c> 链接就能在教室里开始抽取或关掉应用。
 /// </summary>
     private static bool IsActivationForbidden(string route) =>
-        route.StartsWith("roll_call/", StringComparison.Ordinal)
+        // Quick draw is the one draw command a courseware link may invoke: it still runs through
+        // LinkageDrawCoordinator.AuthorizeAsync (QuickDrawStart + LinkageAction), so a protected machine
+        // raises its normal verification instead of executing a blind draw. Other draw commands stay IPC-only.
+        (route.StartsWith("roll_call/", StringComparison.Ordinal)
+         && !string.Equals(route, "roll_call/quick_draw", StringComparison.OrdinalIgnoreCase))
         || route.StartsWith("lottery/", StringComparison.Ordinal)
         || route is "tray/restart" or "tray/exit";
 
@@ -134,6 +150,7 @@ public sealed class ProtocolCommandRouter(
             "tray/float" => await RunAuthorizedAsync(SecurityOperation.ToggleFloatingWindow, () => { App.SetFloatingWindowVisibility("toggle"); return Task.CompletedTask; }, LR.M_FloatingToggled, cancellationToken),
             "tray/restart" => await RunAuthorizedAsync(SecurityOperation.RestartApplication, () => { App.Current.Restart(); return Task.CompletedTask; }, LR.M_Restarting, cancellationToken),
             "tray/exit" => await RunAuthorizedAsync(SecurityOperation.ExitApplication, () => { App.Current.Stop(); return Task.CompletedTask; }, LR.M_Exiting, cancellationToken),
+            "quick_draw" or "quickdraw" => await HandleQuickDrawAsync(cancellationToken),
             _ when route.StartsWith("roll_call/", StringComparison.Ordinal) => await HandleRollCallAsync(route, request.Query, cancellationToken),
             _ when route.StartsWith("lottery/", StringComparison.Ordinal) => await HandleLotteryAsync(route, request.Query, cancellationToken),
             _ => Failure("url", "invalid_command", LR.M_UnsupportedCommand)

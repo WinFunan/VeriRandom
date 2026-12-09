@@ -1,4 +1,6 @@
 using System.IO;
+using System.Reflection;
+using SecRandom.Services.Ipc;
 
 namespace SecRandom.Core.Tests;
 
@@ -30,6 +32,22 @@ public sealed class IpcRouteRegistrationTests
             "services.AddHostedService(provider => provider.GetRequiredService<AutomationIpcServer>());",
             source,
             StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("roll_call/quick_draw", false)]
+    [InlineData("quick_draw", false)]
+    [InlineData("roll_call/start", true)]
+    [InlineData("lottery/start", true)]
+    [InlineData("tray/restart", true)]
+    public void UrlActivationBlocksEveryDrawExceptQuickDraw(string route, bool expectedBlocked)
+    {
+        var method = typeof(ProtocolCommandRouter).GetMethod(
+            "IsActivationForbidden",
+            BindingFlags.NonPublic | BindingFlags.Static);
+        var blocked = Assert.IsType<bool>(method?.Invoke(null, [route]));
+
+        Assert.Equal(expectedBlocked, blocked);
     }
 
     private static string GetRepositoryPath(string relativePath) =>

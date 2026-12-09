@@ -2906,3 +2906,28 @@ while attempting to activate 'SecRandom.Services.Ipc.ProtocolCommandRouter'.
 
 - `SecRandom.Desktop` Release 构建 0 错误。
 - 动画竞态没有自动化 UI 测试覆盖；修复点由代码路径约束（取消时归属检查 + 结果阶段跳过过期预览）保证，建议在开启动画、连续快速抽取时手工回归。
+
+## 98. 允许 URI 触发闪抽，并让 URL 失败不再静默
+
+### 症状
+
+`verirandom://roll_call/quick_draw` 不再崩溃，但点击链接没有任何反应；课堂中调用也一样。此前所有 `roll_call/*` 都被 `IsActivationForbidden` 拒绝，而 `App.HandleProtocolUri` 不读取 `HandleUrlAsync` 的结果，因此拒绝只留在日志里。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/Services/Ipc/ProtocolCommandRouter.cs` | `IsActivationForbidden` 只对 `roll_call/quick_draw` 放行；其余 `roll_call/*`、全部 `lottery/*`、`tray/restart`、`tray/exit` 仍禁止 URL 激活。新增 `quick_draw` / `quickdraw` 顶层别名 |
+| 同上 | `HandleUrlAsync` 读取路由结果；URL 激活失败（包括业务失败）时在 UI 线程显示 warning toast，避免“链接没反应” |
+| `SecRandom.Core.Tests/IpcRouteRegistrationTests.cs` | 固定 URL 激活策略：闪抽放行，其余抽取/重启/退出仍禁止 |
+
+### 边界
+
+- 放行不等于绕过授权：`HandleQuickDrawAsync` 仍调用 `QuickDrawStart.StartProtocolDrawAsync(protectLinkage: true)`，受 `LinkageDrawCoordinator`、课程时间限制与 `ISecurityService` 保护；需要本机验证却没有窗口时返回失败而不是崩溃。
+- 只放行闪抽一个动作；点名开始、抽奖、重启、退出仍必须走 IPC 授权路径。
+- URL 成功时仍按原闪抽流程展示结果；失败时现在会弹出警告 toast。
+
+### 验证
+
+- `SecRandom.Desktop` Release 构建 0 错误。
+- `IpcRouteRegistrationTests` 7/7 通过（含 URL 放行策略）。
