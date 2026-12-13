@@ -2931,3 +2931,46 @@ while attempting to activate 'SecRandom.Services.Ipc.ProtocolCommandRouter'.
 
 - `SecRandom.Desktop` Release 构建 0 错误。
 - `IpcRouteRegistrationTests` 7/7 通过（含 URL 放行策略）。
+
+## 99. 修复课程映射页无法打开，并新增按课程隔离历史的兼容选项
+
+### 症状
+
+- 设置 · 课程联动 · 课程名单映射的「管理课程名单」按钮点击后没有页面。
+- 旧的「按课程隔离历史」行为在 v3 记录组模型下没有迁移入口：旧记录没有记录组，新的课程抽取也不会自动落到课程组。
+
+### 原因
+
+- `CourseRosterSettingsPage` 只有 `[PageInfo]`，`App.BuildHost()` 没有 `AddSettingsPage<CourseRosterSettingsPage>`，`CourseRosterCourseCatalog` 与 `CourseRosterMappingService` 也没有注册；`NavigateToPage` 找不到页面，页面构造时还缺少服务。
+- 旧记录的 `CourseName` 与新的 `HistoryGroup` 是两个独立字段；没有迁移逻辑把未分组记录映射到课程组，也没有策略在课程没有指定记录组时决定读写组。
+
+### 改动
+
+| 位置 | 改动 |
+|---|---|
+| `SecRandom/App.axaml.cs` | 注册 `CourseRosterCourseCatalog`、`CourseRosterMappingService`、`CourseHistoryIsolationService`，并注册隐藏的 `CourseRosterSettingsPage`，使课程映射按钮可以真正打开页面 |
+| `SecRandom.Core.Models.SubConfigs.General.HistoryGroupSettingsConfig` | 新增 `LegacyCourseIsolationEnabled`（默认关闭）：开启后课程没有指定记录组时按课程名读写历史；开启动作触发迁移 |
+| `SecRandom.Core.Models.Linkage.CourseRosterBinding` | 新增可选 `HistoryGroup`：课程映射页可给某个科目指定专用记录组；空值表示自动使用课程名 |
+| `SecRandom.Core.Services.Linkage.CourseRosterBindingResolver` | 新增 `ResolveHistoryGroup`：按当前数据源与课程名取专用记录组 |
+| `SecRandom.Core.Services.Profiles.CourseHistoryGroupPolicy` | 纯策略：`ResolveReadGroup` / `ResolveWriteGroup` 统一课程隔离的读取范围与写入标记，显式组优先，其次课程专用组，最后课程名 |
+| `SecRandom.Core.Abstraction.Services.IHistoryGroupCatalog` + `HistoryGroupCatalog` | 新增 `MigrateCourseGroups`：为课程创建记录组，只把 `HistoryGroup` 为空的旧记录迁入目标组；已有手工组、无效课程名与保留名（如 `__break__`）保持不动 |
+| `SecRandom/Services/Linkage/CourseHistoryIsolationService` | 汇总当前数据源课程目录、课程映射和旧记录中的课程，分别迁移点名/抽奖历史；返回创建组数与迁移记录数 |
+| `SecRandom/Services/Verification/VerificationDrawCoordinator`、`SecRandom.Core/Services/Draw/DrawCommitCoordinator` | 读取权重/证明与写入历史使用同一策略；写入字段优先显式记录组，其次课程专用组，最后课程名 |
+| `SecRandom/Views/SettingsPages/History/HistoryManagementSettingsPage.axaml(.cs)` | 历史记录组区域增加「按课程隔离历史（兼容旧版）」开关与「立即迁移旧记录」按钮 |
+| `SecRandom/Views/SettingsPages/Linkage/CourseRosterSettingsPage.axaml(.cs)` | 课程映射表增加「记录组」列；空值显示自动（课程名），可指定已有记录组 |
+| `SecRandom/Langs/SettingsPages/{HistoryManagement,Linkage}/Resources*.resx` | 三语文案与设计器键 |
+| `SecRandom.Core.Tests/CourseHistoryIsolationTests.cs`（新增） | 钉住旧记录迁移、专用组优先、手工组不被覆盖、提交时自动写入课程组 |
+
+### 边界
+
+- **只处理当前活动档案**：迁移读写当前 `IProfileService` 的历史；其他名单档案需要切换到该档案后再次执行迁移。
+- **只迁移未分组记录**：`HistoryGroup` 非空的记录被视为用户已明确分组，不会被课程迁移覆盖。
+- **无效课程名不落组**：超过 32 字符、控制字符或 `__...__` 保留名的课程不会创建/写入记录组，避免产生幽灵组。
+- **课程专用组优先于课程名**：课程映射页指定了记录组时，读写使用该组；未指定时才使用课程名；页面上的显式运行时选择仍优先。
+- **关闭兼容开关不会回滚迁移**：只是停止按课程自动读写；已有记录组保留，用户可继续手动管理。
+- **课程映射页仍只在课程数据源非 Off 时有可读课程**；没有数据源时页面会显示读取不到课程，而不是空白页面。
+
+### 验证
+
+- `SecRandom.Desktop` Release 构建 0 错误。
+- `CourseHistoryIsolationTests` 3/3 通过；`IpcRouteRegistrationTests` 8/8 通过（含课程映射页/服务注册守卫）。

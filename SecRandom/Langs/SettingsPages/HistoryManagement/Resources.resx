@@ -267,6 +267,27 @@
   <data name="S_HistoryGroups" xml:space="preserve">
     <value>历史记录组</value>
   </data>
+  <data name="S_LegacyCourseIsolation" xml:space="preserve">
+    <value>按课程隔离历史（兼容旧版）</value>
+  </data>
+  <data name="S_LegacyCourseIsolation_D" xml:space="preserve">
+    <value>为每个课程科目创建同名记录组；开启后，课程没有单独指定记录组时，抽取只读取并写入该课程组，旧的可识别记录会迁移进去</value>
+  </data>
+  <data name="C_LegacyCourseIsolationOn" xml:space="preserve">
+    <value>开</value>
+  </data>
+  <data name="C_LegacyCourseIsolationOff" xml:space="preserve">
+    <value>关</value>
+  </data>
+  <data name="C_LegacyCourseIsolationApply" xml:space="preserve">
+    <value>立即迁移旧记录</value>
+  </data>
+  <data name="M_LegacyCourseIsolationApplied" xml:space="preserve">
+    <value>已创建 {0} 个记录组，迁移 {1} 条记录</value>
+  </data>
+  <data name="M_LegacyCourseIsolationFailed" xml:space="preserve">
+    <value>课程隔离迁移失败：{0}</value>
+  </data>
   <data name="S_HistoryGroups_Manage" xml:space="preserve">
     <value>点名历史记录组</value>
   </data>

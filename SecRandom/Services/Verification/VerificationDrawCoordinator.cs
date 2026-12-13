@@ -14,7 +14,9 @@ using SecRandom.Core.Models.Verification;
 using SecRandom.Core.Services.Config;
 using SecRandom.Core.Services.Draw;
 using SecRandom.Core.Services.Draw.Exceptions;
+using SecRandom.Core.Services.Linkage;
 using SecRandom.Core.Services.Orchestration;
+using SecRandom.Core.Services.Profiles;
 using SecRandom.Core.Services.Verification;
 using SecRandom.Shared.Models.Profile;
 using SecRandom.Shared.Models.Verification;
@@ -56,6 +58,7 @@ public sealed class VerificationDrawCoordinator(
         var verificationMode = configHandler.Data.General.Verification.Mode;
         var includeInternalRules = verificationMode != VerificationMode.FormalNotarized;
         var rosterDigest = ComputeStudentRosterDigest(exportContext.ListName, profileService.StudentListConfig);
+        historyGroup = ResolveHistoryGroup(historyGroup, courseName);
         VerificationDrawInput input;
         try
         {
@@ -103,6 +106,7 @@ public sealed class VerificationDrawCoordinator(
 
         var verificationMode = configHandler.Data.General.Verification.Mode;
         var rosterDigest = ComputeStudentRosterDigest(exportContext.ListName, profileService.StudentListConfig);
+        historyGroup = ResolveHistoryGroup(historyGroup, courseName);
         var history = new Dictionary<Guid, (int Count, DateTime? LastDrawn)>(ordered.Count);
         foreach (var entry in drawEngine.GetStudentHistoryFigures(ordered, courseName, historyGroup))
             history[entry.Key] = (entry.Value.Count, entry.Value.LastDrawn);
@@ -128,11 +132,13 @@ public sealed class VerificationDrawCoordinator(
         IReadOnlyCollection<Prize> prizes,
         DrawProofExportContext exportContext,
         string? historyGroup = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string courseName = "")
     {
         var verificationMode = configHandler.Data.General.Verification.Mode;
         var includeInternalRules = verificationMode != VerificationMode.FormalNotarized;
         var rosterDigest = ComputePrizeRosterDigest(exportContext.ListName, profileService.PrizeListConfig);
+        historyGroup = ResolveHistoryGroup(historyGroup, courseName);
         VerificationDrawInput input;
         try
         {
@@ -225,6 +231,17 @@ public sealed class VerificationDrawCoordinator(
         }
 
         return RosterDigest.Compute(config.Data);
+    }
+
+    private string? ResolveHistoryGroup(string? requestedGroup, string courseName)
+    {
+        var settings = configHandler.Data.EffectiveLinkageSettings;
+        return CourseHistoryGroupPolicy.ResolveReadGroup(
+            requestedGroup,
+            courseName,
+            CourseRosterBindingResolver.ResolveHistoryGroup(
+                settings.CourseRosterBindings, settings.DataSource, courseName),
+            configHandler.Data.General.HistoryGroups.LegacyCourseIsolationEnabled);
     }
 
     private string ComputePrizeRosterDigest(string listName, PrizeListConfig? config)

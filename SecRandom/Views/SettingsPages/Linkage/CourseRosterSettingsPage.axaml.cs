@@ -11,6 +11,7 @@ using FluentAvalonia.UI.Controls;
 using SecRandom.Core.Abstraction;
 using SecRandom.Core.Abstraction.Services;
 using SecRandom.Core.Attributes;
+using SecRandom.Core.Enums;
 using SecRandom.Core.Enums.Configs;
 using SecRandom.Core.Helpers.UI;
 using SecRandom.Core.Icons;
@@ -29,6 +30,7 @@ public partial class CourseRosterSettingsPage : UserControl, INotifyPropertyChan
 {
     private readonly CourseRosterCourseCatalog _courseCatalog;
     private readonly IProfileCatalogManager _profileCatalog;
+    private readonly IHistoryGroupCatalog? _historyGroups;
     private readonly MainConfigHandler _configHandler;
     private readonly CourseRosterMappingService _mappingService;
     private CancellationTokenSource? _loadCancellation;
@@ -46,6 +48,7 @@ public partial class CourseRosterSettingsPage : UserControl, INotifyPropertyChan
     {
         _courseCatalog = IAppHost.GetService<CourseRosterCourseCatalog>();
         _profileCatalog = IAppHost.GetService<IProfileCatalogManager>();
+        _historyGroups = IAppHost.TryGetService<IHistoryGroupCatalog>();
         _configHandler = IAppHost.GetService<MainConfigHandler>();
         _mappingService = IAppHost.GetService<CourseRosterMappingService>();
         Settings = IAppHost.GetService<ViewModelBase>().Config.LinkageSettings;
@@ -185,6 +188,7 @@ public partial class CourseRosterSettingsPage : UserControl, INotifyPropertyChan
             var source = sourceOverride ?? Settings.DataSource;
             var studentOptions = BuildOptions(_profileCatalog.GetStudentListNames(), Text("O_CourseRosterDefault"));
             var prizeOptions = BuildOptions(_profileCatalog.GetPrizeListNames(), Text("O_CourseRosterDefault"));
+            var historyGroupOptions = BuildHistoryGroupOptions();
             var assignments = Settings.CourseRosterBindings ?? [];
             Rows.Clear();
             foreach (var courseName in names.Where(name =>
@@ -194,7 +198,7 @@ public partial class CourseRosterSettingsPage : UserControl, INotifyPropertyChan
                 var binding = assignments.FirstOrDefault(item =>
                     item.DataSource == source && string.Equals(item.CourseName, courseName, StringComparison.Ordinal));
                 binding ??= new CourseRosterBinding { DataSource = source, CourseName = courseName };
-                var row = new CourseRosterRow(binding, studentOptions, prizeOptions,
+                var row = new CourseRosterRow(binding, studentOptions, prizeOptions, historyGroupOptions,
                     sourceNames.Contains(courseName), PersistBindings);
                 Rows.Add(row);
             }
@@ -211,6 +215,31 @@ public partial class CourseRosterSettingsPage : UserControl, INotifyPropertyChan
         string defaultLabel) =>
         [new CourseRosterListOption(string.Empty, defaultLabel), .. names.Select(name => new CourseRosterListOption(name, name))];
 
+    private IReadOnlyList<CourseRosterListOption> BuildHistoryGroupOptions()
+    {
+        var names = new SortedSet<string>(StringComparer.Ordinal);
+        if (_historyGroups is not null)
+        {
+            try
+            {
+                foreach (var name in _historyGroups.GetGroupNames(HistoryGroupKind.RollCall))
+                    names.Add(name);
+                foreach (var name in _historyGroups.GetGroupNames(HistoryGroupKind.Lottery))
+                    names.Add(name);
+            }
+            catch (Exception)
+            {
+                // A profile that cannot be read still leaves the auto option usable.
+            }
+        }
+
+        return
+        [
+            new CourseRosterListOption(string.Empty, Text("O_CourseRosterAutoGroup")),
+            .. names.Select(name => new CourseRosterListOption(name, name))
+        ];
+    }
+
     private void PersistBindings()
     {
         if (_isRebuilding)
@@ -225,7 +254,8 @@ public partial class CourseRosterSettingsPage : UserControl, INotifyPropertyChan
             .Where(binding => binding.IsCustomCourse
                               || !string.IsNullOrWhiteSpace(binding.RollCallStudentListName)
                               || !string.IsNullOrWhiteSpace(binding.QuickDrawStudentListName)
-                              || !string.IsNullOrWhiteSpace(binding.LotteryPrizeListName)));
+                              || !string.IsNullOrWhiteSpace(binding.LotteryPrizeListName)
+                              || !string.IsNullOrWhiteSpace(binding.HistoryGroup)));
         Settings.CourseRosterBindings = otherBindings;
         _configHandler.Save();
         _mappingService.NotifyBindingsChanged();
@@ -304,6 +334,7 @@ public sealed class CourseRosterRow : INotifyPropertyChanged
     public CourseRosterRow(CourseRosterBinding binding,
         IReadOnlyList<CourseRosterListOption> studentListOptions,
         IReadOnlyList<CourseRosterListOption> prizeListOptions,
+        IReadOnlyList<CourseRosterListOption> historyGroupOptions,
         bool isAvailable,
         Action persist)
     {
@@ -311,6 +342,7 @@ public sealed class CourseRosterRow : INotifyPropertyChanged
         StudentListOptions = AddMissingOption(studentListOptions, binding.RollCallStudentListName,
             binding.QuickDrawStudentListName);
         PrizeListOptions = AddMissingOption(prizeListOptions, binding.LotteryPrizeListName);
+        HistoryGroupOptions = AddMissingOption(historyGroupOptions, binding.HistoryGroup);
         IsAvailable = isAvailable;
         _persist = persist;
     }
@@ -320,6 +352,7 @@ public sealed class CourseRosterRow : INotifyPropertyChanged
     public bool IsAvailable { get; }
     public IReadOnlyList<CourseRosterListOption> StudentListOptions { get; }
     public IReadOnlyList<CourseRosterListOption> PrizeListOptions { get; }
+    public IReadOnlyList<CourseRosterListOption> HistoryGroupOptions { get; }
 
     public CourseRosterListOption SelectedRollCallStudentList
     {
@@ -340,6 +373,13 @@ public sealed class CourseRosterRow : INotifyPropertyChanged
         get => FindOption(PrizeListOptions, _binding.LotteryPrizeListName);
         set => SetName(_binding.LotteryPrizeListName, value?.Name, name => _binding.LotteryPrizeListName = name,
             nameof(SelectedLotteryPrizeList));
+    }
+
+    public CourseRosterListOption SelectedHistoryGroup
+    {
+        get => FindOption(HistoryGroupOptions, _binding.HistoryGroup);
+        set => SetName(_binding.HistoryGroup, value?.Name, name => _binding.HistoryGroup = name,
+            nameof(SelectedHistoryGroup));
     }
 
     private void SetName(string current, string? next, Action<string> assign, string propertyName)

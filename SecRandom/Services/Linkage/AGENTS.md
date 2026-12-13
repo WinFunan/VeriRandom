@@ -24,7 +24,8 @@ SecRandom/Services/Linkage/
 |-- ClassIslandIpcConnection.cs     # 唯一 IPC 管道：课程/档案查询 + 上下课通知 + 重连退避
 |-- ClassIslandScheduleSource.cs    # ClassIsland -> CourseScheduleSnapshot + subject catalog
 |-- CourseRosterCourseCatalog.cs    # selected source -> course names for the mapping page
-|-- CourseRosterMappingService.cs   # resolves current subject to roll-call/quick-draw/lottery targets
+|-- CourseRosterMappingService.cs   # resolves current subject to roll-call/quick-draw/lottery targets and its designated history group
+|-- CourseHistoryIsolationService.cs # one-shot migration for the legacy course-isolated history switch
 |-- CourseLinkageService.cs         # 单例状态：快照、闸门判定、刷新调度、科目过滤
 |-- CourseLinkageHostedService.cs   # 唯一课程边界调度器 + 课前重置执行
 |-- LinkageDrawCoordinator.cs       # 抽取授权闸门（本地/协议/快捷键共用）
@@ -73,6 +74,15 @@ SecRandom/Services/Linkage/
   the channel's configured default list and never write that default back when the current course
   changes. Custom subjects are kept as `CourseRosterBinding.IsCustomCourse` entries so a source refresh
   cannot silently remove a manually added row.
+- `CourseRosterSettingsPage` is a **hidden but registered** settings page. Its mapping button uses
+  `SettingsView.NavigateToPage`, which only resolves pages present in `PagesRegistryService`; keep
+  both `AddSettingsPage<CourseRosterSettingsPage>()` and the `CourseRosterCourseCatalog` /
+  `CourseRosterMappingService` registrations in `BuildHost()` or the button silently does nothing.
+- The course row's optional `HistoryGroup` is the course's **designated** record group for the legacy
+  course-isolation compatibility switch. Empty means "use the course name"; an explicit page/linkage
+  group still wins. `CourseHistoryIsolationService.ApplyAsync` is UI-thread-only: it creates per-course
+  groups and moves only records whose `HistoryGroup` is still empty. `CourseHistoryGroupPolicy` must be
+  used by both the verification reader and the commit writer so proof scope and written marker agree.
 
 ## ANTI-PATTERNS
 

@@ -39,4 +39,19 @@ public static class CourseRosterBindingResolver
         };
         return string.IsNullOrWhiteSpace(listName) ? null : listName;
     }
+
+    /// <summary>Returns the explicitly designated history group for a course, if the mapping row has one.</summary>
+    public static string? ResolveHistoryGroup(
+        IEnumerable<CourseRosterBinding>? bindings,
+        LinkageDataSource dataSource,
+        string? courseName)
+    {
+        if (string.IsNullOrWhiteSpace(courseName) || bindings is null)
+            return null;
+
+        var binding = bindings.FirstOrDefault(item =>
+            item.DataSource == dataSource
+            && string.Equals(item.CourseName, courseName, StringComparison.Ordinal));
+        return string.IsNullOrWhiteSpace(binding?.HistoryGroup) ? null : binding!.HistoryGroup.Trim();
+    }
 }

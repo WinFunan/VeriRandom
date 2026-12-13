@@ -187,6 +187,8 @@
   <data name="M_CourseUnavailable" xml:space="preserve"><value>未读取到课程</value></data>
   <data name="M_CourseCount" xml:space="preserve"><value>共 {0} 个科目</value></data>
   <data name="O_CourseRosterDefault" xml:space="preserve"><value>使用默认名单</value></data>
+  <data name="C_CourseHistoryGroup" xml:space="preserve"><value>记录组</value></data>
+  <data name="O_CourseRosterAutoGroup" xml:space="preserve"><value>自动（课程名）</value></data>
   <data name="S_External_CourseRoster" xml:space="preserve"><value>课程名单映射</value></data>
   <data name="S_External_CourseRoster_D" xml:space="preserve"><value>为课程绑定点名名单、闪抽名单和奖品池</value></data>
   <data name="C_OpenCourseRoster" xml:space="preserve"><value>管理课程名单</value></data>

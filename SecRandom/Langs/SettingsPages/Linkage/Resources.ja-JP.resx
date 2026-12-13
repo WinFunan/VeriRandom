@@ -172,6 +172,8 @@
   <data name="M_CourseUnavailable"><value>科目が見つかりません</value></data>
   <data name="M_CourseCount"><value>{0} 科目</value></data>
   <data name="O_CourseRosterDefault"><value>既定の名簿を使用</value></data>
+  <data name="C_CourseHistoryGroup"><value>記録グループ</value></data>
+  <data name="O_CourseRosterAutoGroup"><value>自動（科目名）</value></data>
   <data name="S_External_CourseRoster" xml:space="preserve"><value>コース名簿の割り当て</value></data>
   <data name="S_External_CourseRoster_D" xml:space="preserve"><value>コースを点呼名簿、クイック抽選名簿、景品プールに割り当てます</value></data>
   <data name="C_OpenCourseRoster" xml:space="preserve"><value>コース名簿を管理</value></data>

@@ -135,6 +135,13 @@ namespace SecRandom.Langs.SettingsPages.HistoryManagement {
         public static string S_HistoryGroups_Enabled_D => ResourceManager.GetString("S_HistoryGroups_Enabled_D", resourceCulture);
         public static string S_HistoryGroups_Manage => ResourceManager.GetString("S_HistoryGroups_Manage", resourceCulture);
         public static string S_HistoryGroups_Manage_D => ResourceManager.GetString("S_HistoryGroups_Manage_D", resourceCulture);
+        public static string S_LegacyCourseIsolation => ResourceManager.GetString("S_LegacyCourseIsolation", resourceCulture);
+        public static string S_LegacyCourseIsolation_D => ResourceManager.GetString("S_LegacyCourseIsolation_D", resourceCulture);
+        public static string C_LegacyCourseIsolationOn => ResourceManager.GetString("C_LegacyCourseIsolationOn", resourceCulture);
+        public static string C_LegacyCourseIsolationOff => ResourceManager.GetString("C_LegacyCourseIsolationOff", resourceCulture);
+        public static string C_LegacyCourseIsolationApply => ResourceManager.GetString("C_LegacyCourseIsolationApply", resourceCulture);
+        public static string M_LegacyCourseIsolationApplied => ResourceManager.GetString("M_LegacyCourseIsolationApplied", resourceCulture);
+        public static string M_LegacyCourseIsolationFailed => ResourceManager.GetString("M_LegacyCourseIsolationFailed", resourceCulture);
         public static string S_HistoryGroups_Existing => ResourceManager.GetString("S_HistoryGroups_Existing", resourceCulture);
         public static string S_HistoryGroups_Add => ResourceManager.GetString("S_HistoryGroups_Add", resourceCulture);
         public static string S_HistoryGroups_Rename => ResourceManager.GetString("S_HistoryGroups_Rename", resourceCulture);

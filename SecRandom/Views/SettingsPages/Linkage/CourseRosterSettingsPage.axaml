@@ -98,6 +98,22 @@
                             </DataTemplate>
                         </DataGridTemplateColumn.CellTemplate>
                     </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Width="*" MinWidth="150"
+                                            Header="{x:Static lsp:Resources.C_CourseHistoryGroup}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate x:DataType="local:CourseRosterRow">
+                                <ComboBox ItemsSource="{Binding HistoryGroupOptions}"
+                                          SelectedItem="{Binding SelectedHistoryGroup, Mode=TwoWay}"
+                                          HorizontalAlignment="Stretch">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="local:CourseRosterListOption">
+                                            <TextBlock Text="{Binding Label}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
                 </DataGrid.Columns>
             </DataGrid>
         </Border>

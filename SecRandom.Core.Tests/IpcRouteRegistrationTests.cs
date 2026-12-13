@@ -34,6 +34,17 @@ public sealed class IpcRouteRegistrationTests
             StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CourseRosterPageAndServicesAreRegistered()
+    {
+        var source = File.ReadAllText(GetRepositoryPath("SecRandom/App.axaml.cs"));
+
+        Assert.Contains("services.AddSettingsPage<CourseRosterSettingsPage>(", source, StringComparison.Ordinal);
+        Assert.Contains("services.AddSingleton<CourseRosterCourseCatalog>();", source, StringComparison.Ordinal);
+        Assert.Contains("services.AddSingleton<CourseRosterMappingService>();", source, StringComparison.Ordinal);
+        Assert.Contains("services.AddSingleton<CourseHistoryIsolationService>();", source, StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("roll_call/quick_draw", false)]
     [InlineData("quick_draw", false)]

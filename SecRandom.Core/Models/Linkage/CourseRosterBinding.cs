@@ -12,6 +12,12 @@ public sealed class CourseRosterBinding
     public string QuickDrawStudentListName { get; set; } = string.Empty;
     public string LotteryPrizeListName { get; set; } = string.Empty;
 
+    /// <summary>
+    ///     Optional record group for this course. Empty means "use the course name" while the legacy course
+    ///     isolation compatibility switch is on; a non-empty value is the course's explicitly designated group.
+    /// </summary>
+    public string HistoryGroup { get; set; } = string.Empty;
+
     [JsonIgnore]
     public bool IsConfigured => !string.IsNullOrWhiteSpace(CourseName);
 }

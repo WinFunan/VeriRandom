@@ -1717,6 +1717,9 @@ public partial class App : Application
                 services.AddSingleton<CsesScheduleSource>();
                 services.AddSingleton<ClassIslandIpcConnection>();
                 services.AddSingleton<ClassIslandScheduleSource>();
+                services.AddSingleton<CourseRosterCourseCatalog>();
+                services.AddSingleton<CourseRosterMappingService>();
+                services.AddSingleton<CourseHistoryIsolationService>();
                 services.AddSingleton<CourseLinkageService>();
                 services.AddSingleton<LinkageDrawCoordinator>();
                 services.AddHostedService<CourseLinkageHostedService>();
@@ -2068,6 +2071,9 @@ public partial class App : Application
                 services.AddSettingsPage<MusicSettingsPage>(Langs.SettingsPages.Personalized.Music.Resources
                     .Page_Title);
                 services.AddSettingsPage<LinkageSettingsPage>(Langs.Common.Resources.Settings_Linkage);
+                // Hidden page reached from the linkage page's 课程映射 button; it must also be in the settings
+                // registry or NavigateToPage resolves nothing and the button appears to do nothing.
+                services.AddSettingsPage<CourseRosterSettingsPage>(Langs.SettingsPages.Linkage.Resources.S_External_CourseRoster);
                 services.AddSettingsPage<MoreSettingsPage>(Langs.SettingsPages.More.Resources.Page_Title);
 
                 services.AddGroup(new PageGroupInfo(

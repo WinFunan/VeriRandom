@@ -516,6 +516,16 @@ namespace SecRandom.Langs.SettingsPages.Linkage {
                 return ResourceManager.GetString("C_LotteryPool", resourceCulture);
              }
         }
+        public static string C_CourseHistoryGroup {
+             get {
+                return ResourceManager.GetString("C_CourseHistoryGroup", resourceCulture);
+             }
+        }
+        public static string O_CourseRosterAutoGroup {
+             get {
+                return ResourceManager.GetString("O_CourseRosterAutoGroup", resourceCulture);
+             }
+        }
         public static string C_OpenCourseRoster {
              get {
                 return ResourceManager.GetString("C_OpenCourseRoster", resourceCulture);

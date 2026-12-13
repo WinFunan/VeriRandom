@@ -1,5 +1,8 @@
 using Microsoft.Extensions.Logging;
 using SecRandom.Core.Abstraction.Services;
+using SecRandom.Core.Services.Config;
+using SecRandom.Core.Services.Linkage;
+using SecRandom.Core.Services.Profiles;
 
 namespace SecRandom.Core.Services.Draw;
 
@@ -38,7 +41,8 @@ internal interface IDrawTemporaryRecordCompensation
 internal sealed class DrawCommitCoordinator(
     ILogger<DrawCommitCoordinator> logger,
     IProfileService profileService,
-    IDrawTemporaryRecordService temporaryRecordService) : IDrawCommitService
+    IDrawTemporaryRecordService temporaryRecordService,
+    MainConfigHandler configHandler) : IDrawCommitService
 {
     private readonly object _gate = new();
 
@@ -49,6 +53,7 @@ internal sealed class DrawCommitCoordinator(
         if (commit.Winners.Count == 0)
             return roundId;
 
+        var recordGroup = ResolveRecordGroup(commit.RecordGroup ?? commit.HistoryGroup, commit.CourseName);
         lock (_gate)
         {
             var historyCompensation = profileService as IDrawHistorySnapshotCompensation;
@@ -62,7 +67,7 @@ internal sealed class DrawCommitCoordinator(
                 {
                     temporaryRecordService.RecordGroups(commit.ListName, commit.GroupWinners);
                     profileService.RecordGroupHistory(commit.Winners, commit.DrawTime, commit.RequestedCount,
-                        commit.GenderScope, commit.CourseName, roundId, commit.RecordGroup ?? commit.HistoryGroup,
+                        commit.GenderScope, commit.CourseName, roundId, recordGroup,
                         commit.IncludeGroupMember);
                     return roundId;
                 }
@@ -77,7 +82,7 @@ internal sealed class DrawCommitCoordinator(
                     commit.Weights,
                     commit.CourseName,
                     roundId,
-                    commit.RecordGroup ?? commit.HistoryGroup);
+                    recordGroup);
             }
             catch (Exception exception)
             {
@@ -100,6 +105,9 @@ internal sealed class DrawCommitCoordinator(
         if (commit.Prizes.Count == 0)
             return roundId;
 
+        var prizeRecordGroup = ResolveRecordGroup(commit.RecordGroup ?? commit.HistoryGroup, commit.CourseName);
+        var studentRecordGroup = ResolveRecordGroup(
+            commit.StudentRecordGroup ?? commit.RecordGroup ?? commit.HistoryGroup, commit.CourseName);
         lock (_gate)
         {
             var hasAssignedStudents = commit.AssignedStudents is { Count: > 0 } && commit.GroupWinners is null;
@@ -118,12 +126,12 @@ internal sealed class DrawCommitCoordinator(
             {
                 temporaryRecordService.RecordPrizes(commit.PrizeListName, commit.Prizes);
                 profileService.RecordPrizeHistory(commit.Prizes, commit.DrawTime, commit.RequestedCount, commit.PrizeDrawMethod, roundId,
-                    commit.CourseName, commit.RecordGroup ?? commit.HistoryGroup);
+                    commit.CourseName, prizeRecordGroup);
                 if (hasGroups)
                 {
                     temporaryRecordService.RecordGroups(studentListName, commit.GroupWinners!);
                     profileService.RecordGroupHistory(commit.AssignedStudents!, commit.DrawTime, commit.RequestedCount,
-                        commit.StudentGenderScope, commit.CourseName, roundId, commit.StudentRecordGroup ?? commit.RecordGroup ?? commit.HistoryGroup,
+                        commit.StudentGenderScope, commit.CourseName, roundId, studentRecordGroup,
                         commit.IncludeGroupMember);
                 }
                 if (hasAssignedStudents)
@@ -139,7 +147,7 @@ internal sealed class DrawCommitCoordinator(
                         weights: null,
                         commit.CourseName,
                         roundId,
-                        commit.StudentRecordGroup ?? commit.RecordGroup ?? commit.HistoryGroup);
+                        studentRecordGroup);
                 }
             }
             catch (Exception exception)
@@ -211,6 +219,17 @@ internal sealed class DrawCommitCoordinator(
 
     private static string ResolveRoundId(string? drawRoundId) =>
         string.IsNullOrWhiteSpace(drawRoundId) ? Guid.NewGuid().ToString("N") : drawRoundId;
+
+    private string ResolveRecordGroup(string? configuredGroup, string courseName)
+    {
+        var settings = configHandler.Data.EffectiveLinkageSettings;
+        return CourseHistoryGroupPolicy.ResolveWriteGroup(
+            configuredGroup,
+            courseName,
+            CourseRosterBindingResolver.ResolveHistoryGroup(
+                settings.CourseRosterBindings, settings.DataSource, courseName),
+            configHandler.Data.General.HistoryGroups.LegacyCourseIsolationEnabled);
+    }
 
     private void TryCompensate(Action compensate, string roundId)
     {

@@ -258,6 +258,27 @@
   <data name="S_HistoryGroups_Enabled_D">
     <value>When enabled, the main page can lock a draw to one history record group, weights only reflect the records that group already holds and new records are written into it as well; older versions do not recognise this record field, so after a downgrade the records stay but their group tags are silently dropped and those records fall back to global history</value>
   </data>
+  <data name="S_LegacyCourseIsolation">
+    <value>Isolate history by course (legacy compatibility)</value>
+  </data>
+  <data name="S_LegacyCourseIsolation_D">
+    <value>Creates a record group named after every course; when enabled, a course without a designated group reads and writes only that course group, and old recognised records are migrated into it</value>
+  </data>
+  <data name="C_LegacyCourseIsolationOn">
+    <value>On</value>
+  </data>
+  <data name="C_LegacyCourseIsolationOff">
+    <value>Off</value>
+  </data>
+  <data name="C_LegacyCourseIsolationApply">
+    <value>Migrate old records now</value>
+  </data>
+  <data name="M_LegacyCourseIsolationApplied">
+    <value>Created {0} record groups and moved {1} records</value>
+  </data>
+  <data name="M_LegacyCourseIsolationFailed">
+    <value>Course isolation migration failed: {0}</value>
+  </data>
   <data name="S_HistoryGroups_Manage">
     <value>Roll-call history groups</value>
   </data>

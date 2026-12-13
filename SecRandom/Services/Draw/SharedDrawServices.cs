@@ -426,7 +426,8 @@ public sealed class LotteryDrawService(
             temporaryRecords.GetPrizeCounts(GetPrizePoolName()), snapshot.Prizes,
             DrawProofExportContext.ForPrizes(GetPrizePoolName()),
             request.HistoryGroup,
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken,
+            request.CourseName).ConfigureAwait(false);
         if (prizes is null)
             return null;
         IReadOnlyList<Student> assigned = [];

@@ -17,6 +17,9 @@ using SecRandom.Core.Controls;
 using SecRandom.Core.Enums;
 using SecRandom.Core.Helpers.UI;
 using SecRandom.Core.Icons;
+using SecRandom.Core.Services.Config;
+using SecRandom.Core.Services.Profiles;
+using SecRandom.Services.Linkage;
 using LR = SecRandom.Langs.SettingsPages.HistoryManagement.Resources;
 
 namespace SecRandom.Views.SettingsPages.History;
@@ -33,6 +36,9 @@ public partial class HistoryManagementSettingsPage : UserControl
     private const string BreakCourseMarker = "__break__";
 
     private IHistoryGroupCatalog? _historyGroupCatalog;
+    private MainConfigHandler? _configHandler;
+    private CourseHistoryIsolationService? _courseIsolation;
+    private bool _initializingCourseIsolation;
 
     public HistoryManagementSettingsPage()
     {
@@ -46,10 +52,73 @@ public partial class HistoryManagementSettingsPage : UserControl
     public ObservableCollection<HistoryGroupRow> HistoryGroupRows { get; } = [];
 
     private IHistoryGroupCatalog? HistoryGroupCatalog => _historyGroupCatalog ??= IAppHost.TryGetService<IHistoryGroupCatalog>();
+    private MainConfigHandler ConfigHandler => _configHandler ??= IAppHost.GetService<MainConfigHandler>();
+    private CourseHistoryIsolationService? CourseIsolation =>
+        _courseIsolation ??= IAppHost.TryGetService<CourseHistoryIsolationService>();
 
     private void OnLoaded(object? sender, RoutedEventArgs e)
     {
         RefreshHistoryGroups();
+        RefreshCourseIsolationSwitch();
+    }
+
+    private void RefreshCourseIsolationSwitch()
+    {
+        if (this.FindControl<ToggleSwitch>("LegacyCourseIsolationSwitch") is not { } toggle)
+            return;
+
+        _initializingCourseIsolation = true;
+        try
+        {
+            toggle.IsChecked = ConfigHandler.Data.General.HistoryGroups.LegacyCourseIsolationEnabled;
+        }
+        finally
+        {
+            _initializingCourseIsolation = false;
+        }
+    }
+
+    private async void LegacyCourseIsolation_Toggled(object? sender, RoutedEventArgs e)
+    {
+        if (_initializingCourseIsolation || sender is not ToggleSwitch toggle)
+            return;
+
+        var enabled = toggle.IsChecked == true;
+        ConfigHandler.Data.General.HistoryGroups.LegacyCourseIsolationEnabled = enabled;
+        ConfigHandler.Save();
+        if (enabled)
+            await ApplyCourseIsolationAsync();
+    }
+
+    private async void ApplyCourseIsolation_OnClick(object? sender, RoutedEventArgs e) =>
+        await ApplyCourseIsolationAsync();
+
+    private async Task ApplyCourseIsolationAsync()
+    {
+        var service = CourseIsolation;
+        if (service is null)
+            return;
+
+        if (!service.IsEnabled)
+        {
+            this.ShowWarningToast(LR.S_LegacyCourseIsolation);
+            return;
+        }
+
+        try
+        {
+            var result = await service.ApplyAsync();
+            if (result.Error is not null)
+                this.ShowWarningToast(string.Format(LR.M_LegacyCourseIsolationFailed, result.Error));
+            else
+                this.ShowSuccessToast(string.Format(
+                    LR.M_LegacyCourseIsolationApplied, result.CreatedGroups, result.MovedRecords));
+            RefreshHistoryGroups();
+        }
+        catch (Exception exception)
+        {
+            this.ShowErrorToast(string.Format(LR.M_LegacyCourseIsolationFailed, exception.Message), exception);
+        }
     }
 
     // ============ 历史记录组 ============

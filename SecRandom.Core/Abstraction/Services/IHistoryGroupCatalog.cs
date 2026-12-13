@@ -67,4 +67,24 @@ public interface IHistoryGroupCatalog
     ///     here, not "every record".
     /// </summary>
     int CountRecords(HistoryGroupKind kind, string name);
+
+    /// <summary>
+    ///     Creates one group per course and moves ungrouped records into their course's group (or the course's
+    ///     explicitly designated target). Records already in any group, including a manually chosen one, are left
+    ///     untouched; records without a valid course name stay ungrouped.
+    /// </summary>
+    /// <param name="explicitTargets">
+    ///     Optional course-to-group overrides. Courses found only on records default to a group named after the
+    ///     course. Invalid or reserved names are skipped rather than rewritten into a ghost group.
+    /// </param>
+    CourseHistoryGroupMigrationResult MigrateCourseGroups(
+        HistoryGroupKind kind,
+        IReadOnlyDictionary<string, string>? explicitTargets = null);
 }
+
+/// <summary>Outcome of <see cref="IHistoryGroupCatalog.MigrateCourseGroups" />.</summary>
+public sealed record CourseHistoryGroupMigrationResult(
+    int CreatedGroups,
+    int MovedRecords,
+    int SkippedCourseNames,
+    string? Error = null);

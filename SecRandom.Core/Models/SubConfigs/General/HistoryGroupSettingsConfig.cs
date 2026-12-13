@@ -22,4 +22,15 @@ namespace SecRandom.Core.Models.SubConfigs.General;
 public partial class HistoryGroupSettingsConfig : ObservableObject
 {
     [ObservableProperty] private bool _enabled = true;
+
+    /// <summary>
+    ///     Compatibility switch for the pre-record-group course-isolated history: every course becomes a record
+    ///     group, old ungrouped records move into their course's group, and a draw under a course with no explicit
+    ///     group is written into that course's group.
+    /// </summary>
+    /// <remarks>
+    ///     Off by default. It changes both what the weights read and where new records land for every draw that
+    ///     has an active course, so enabling it is a deliberate history migration, not a display option.
+    /// </remarks>
+    [ObservableProperty] private bool _legacyCourseIsolationEnabled;
 }

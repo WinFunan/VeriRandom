@@ -172,6 +172,8 @@
   <data name="M_CourseUnavailable"><value>No courses were found</value></data>
   <data name="M_CourseCount"><value>{0} subjects</value></data>
   <data name="O_CourseRosterDefault"><value>Use default list</value></data>
+  <data name="C_CourseHistoryGroup"><value>History group</value></data>
+  <data name="O_CourseRosterAutoGroup"><value>Automatic (course name)</value></data>
   <data name="S_External_CourseRoster" xml:space="preserve"><value>Course roster mapping</value></data>
   <data name="S_External_CourseRoster_D" xml:space="preserve"><value>Bind courses to roll-call lists, Quick Draw lists, and prize pools</value></data>
   <data name="C_OpenCourseRoster" xml:space="preserve"><value>Manage course rosters</value></data>

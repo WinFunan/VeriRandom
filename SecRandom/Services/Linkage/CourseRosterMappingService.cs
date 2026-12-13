@@ -30,6 +30,16 @@ public sealed class CourseRosterMappingService
 
     public string? ResolvePrizeList() => ResolveStudentList(CourseDrawChannel.Lottery);
 
+    /// <summary>Explicitly designated record group of the course currently in progress, if any.</summary>
+    public string? ResolveHistoryGroup()
+    {
+        var settings = _configHandler.Data.EffectiveLinkageSettings;
+        return CourseRosterBindingResolver.ResolveHistoryGroup(
+            settings.CourseRosterBindings,
+            settings.DataSource,
+            _linkageService.GetCurrentCourseName());
+    }
+
     public void NotifyBindingsChanged() => SelectionChanged?.Invoke(this, EventArgs.Empty);
 
     public CourseRosterMappingService(MainConfigHandler configHandler, CourseLinkageService linkageService)
@@ -49,5 +59,6 @@ public sealed class CourseRosterMappingService
         binding.RollCallStudentListName = binding.RollCallStudentListName?.Trim() ?? string.Empty;
         binding.QuickDrawStudentListName = binding.QuickDrawStudentListName?.Trim() ?? string.Empty;
         binding.LotteryPrizeListName = binding.LotteryPrizeListName?.Trim() ?? string.Empty;
+        binding.HistoryGroup = binding.HistoryGroup?.Trim() ?? string.Empty;
     }
 }

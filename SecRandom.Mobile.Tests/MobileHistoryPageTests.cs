@@ -374,6 +374,11 @@ public sealed class MobileHistoryPageTests
         public void Touch(HistoryGroupKind kind, string name) { }
 
         public int CountRecords(HistoryGroupKind kind, string name) => 0;
+
+        public CourseHistoryGroupMigrationResult MigrateCourseGroups(
+            HistoryGroupKind kind,
+            IReadOnlyDictionary<string, string>? explicitTargets = null) =>
+            new(0, 0, 0);
     }
 
     private sealed class TestProfileCatalogManager(StudentList? studentList = null, PrizeList? prizeList = null)

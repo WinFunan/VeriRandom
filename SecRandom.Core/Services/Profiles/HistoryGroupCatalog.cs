@@ -175,6 +175,85 @@ internal sealed class HistoryGroupCatalog(
         return view is null ? 0 : CountRecords(view.Records, name ?? string.Empty);
     }
 
+    public CourseHistoryGroupMigrationResult MigrateCourseGroups(
+        HistoryGroupKind kind,
+        IReadOnlyDictionary<string, string>? explicitTargets = null)
+    {
+        lock (_gate)
+        {
+            var view = ResolveKind(kind);
+            if (view is null)
+                return new CourseHistoryGroupMigrationResult(0, 0, 0, HistoryGroupName.ErrorProfileUnavailable);
+
+            var targets = new Dictionary<string, string>(StringComparer.Ordinal);
+            var skipped = 0;
+            if (explicitTargets is not null)
+            {
+                foreach (var pair in explicitTargets)
+                {
+                    if (!HistoryGroupName.TryValidate(pair.Key, out var course)
+                        || !HistoryGroupName.TryValidate(pair.Value, out var target))
+                    {
+                        skipped++;
+                        continue;
+                    }
+
+                    targets[course] = target;
+                }
+            }
+
+            // Courses that only appear on old records still get a group named after the course. The record scan is
+            // also the only complete source when the linkage source is off or currently unavailable.
+            foreach (var record in view.Records.Values)
+            {
+                foreach (var item in record.Histories)
+                {
+                    if (!HistoryGroupName.TryValidate(item.CourseName, out var course))
+                        continue;
+                    targets.TryAdd(course, course);
+                }
+            }
+
+            var created = 0;
+            foreach (var target in targets.Values.Distinct(StringComparer.Ordinal))
+            {
+                if (view.Groups.ContainsKey(target))
+                    continue;
+
+                view.Groups[target] = new HistoryGroupInfo { CreatedAt = DateTime.Now };
+                created++;
+            }
+
+            var moved = 0;
+            foreach (var record in view.Records.Values)
+            {
+                foreach (var item in record.Histories)
+                {
+                    // Any existing marker is a deliberate group: never overwrite a manual designation.
+                    if (!string.IsNullOrWhiteSpace(item.HistoryGroup))
+                        continue;
+                    if (!HistoryGroupName.TryValidate(item.CourseName, out var course)
+                        || !targets.TryGetValue(course, out var target))
+                        continue;
+
+                    item.HistoryGroup = target;
+                    moved++;
+                }
+            }
+
+            if (created == 0 && moved == 0)
+                return new CourseHistoryGroupMigrationResult(0, 0, skipped);
+
+            if (!TrySave(view, "course-isolation", string.Empty, out var error))
+                return new CourseHistoryGroupMigrationResult(created, moved, skipped, error);
+
+            logger.LogInformation(
+                "课程隔离历史兼容迁移完成：类型={Kind}，新建记录组={CreatedGroups}，迁移记录={MovedRecords}，跳过课程={Skipped}.",
+                kind, created, moved, skipped);
+            return new CourseHistoryGroupMigrationResult(created, moved, skipped);
+        }
+    }
+
     /// <summary>Both live views of one history file: its group list, its records, and how that file is saved.</summary>
     private sealed record KindView(
         ObservableDictionary<string, HistoryGroupInfo> Groups,

@@ -24,6 +24,24 @@
                          Glyph="{sr:Fi HistoryFilled}"
                          Margin="0 0 0 4" />
 
+            <fa:FASettingsExpander x:Name="S_LegacyCourseIsolation"
+                                   Header="{x:Static lsp:Resources.S_LegacyCourseIsolation}"
+                                   Description="{x:Static lsp:Resources.S_LegacyCourseIsolation_D}"
+                                   IconSource="{sr:FluentIconSource {sr:Fi HistoryFilled}}">
+                <fa:FASettingsExpanderItem Content="{x:Static lsp:Resources.S_LegacyCourseIsolation}">
+                    <fa:FASettingsExpanderItem.Footer>
+                        <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+                            <ToggleSwitch x:Name="LegacyCourseIsolationSwitch"
+                                          OnContent="{x:Static lsp:Resources.C_LegacyCourseIsolationOn}"
+                                          OffContent="{x:Static lsp:Resources.C_LegacyCourseIsolationOff}"
+                                          IsCheckedChanged="LegacyCourseIsolation_Toggled" />
+                            <Button Content="{x:Static lsp:Resources.C_LegacyCourseIsolationApply}"
+                                    Click="ApplyCourseIsolation_OnClick" />
+                        </StackPanel>
+                    </fa:FASettingsExpanderItem.Footer>
+                </fa:FASettingsExpanderItem>
+            </fa:FASettingsExpander>
+
             <fa:FASettingsExpander x:Name="S_HistoryGroups_Manage"
                                    Header="{x:Static lsp:Resources.S_HistoryGroups_Manage}"
                                    Description="{x:Static lsp:Resources.S_HistoryGroups_Manage_D}"

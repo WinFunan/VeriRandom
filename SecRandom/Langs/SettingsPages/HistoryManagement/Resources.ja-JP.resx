@@ -258,6 +258,27 @@
   <data name="S_HistoryGroups_Enabled_D">
     <value>有効にするとメイン画面で抽選を特定の履歴記録グループに固定でき、重みはそのグループの既存の記録だけを参照し、新しい記録もそのグループにのみ書き込まれます；旧バージョンはこの記録項目を認識しないため、ダウングレードしても記録は残りますがグループの印は破棄され、そのグループの記録は全体の履歴に戻ります</value>
   </data>
+  <data name="S_LegacyCourseIsolation">
+    <value>科目ごとに履歴を分離（旧版互換）</value>
+  </data>
+  <data name="S_LegacyCourseIsolation_D">
+    <value>各科目名の記録グループを作成します。有効にすると、科目に専用の記録グループがない場合、抽選はその科目グループだけを読み書きし、旧記録はそのグループへ移行されます</value>
+  </data>
+  <data name="C_LegacyCourseIsolationOn">
+    <value>オン</value>
+  </data>
+  <data name="C_LegacyCourseIsolationOff">
+    <value>オフ</value>
+  </data>
+  <data name="C_LegacyCourseIsolationApply">
+    <value>旧記録を今すぐ移行</value>
+  </data>
+  <data name="M_LegacyCourseIsolationApplied">
+    <value>{0} 個の記録グループを作成し、{1} 件の記録を移行しました</value>
+  </data>
+  <data name="M_LegacyCourseIsolationFailed">
+    <value>科目分離の移行に失敗しました：{0}</value>
+  </data>
   <data name="S_HistoryGroups_Manage">
     <value>点名履歴記録グループ</value>
   </data>
